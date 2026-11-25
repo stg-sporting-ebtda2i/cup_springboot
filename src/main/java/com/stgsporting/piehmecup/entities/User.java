@@ -11,6 +11,7 @@ import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -99,6 +100,9 @@ public class User extends BaseEntity implements Authenticatable {
     @JoinColumn(name = DatabaseEnum.selectedPositionId)
     private Position selectedPosition;
 
+    @Column(name = DatabaseEnum.lastSeen)
+    private LocalDateTime lastSeen;
+
     public void setPassword(String password) {
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
         this.password = encoder.encode(password);
@@ -178,4 +182,9 @@ public class User extends BaseEntity implements Authenticatable {
         return ownedPlayers.stream().filter(op -> op.getPlayer().equals(player))
                 .map(OwnedPlayer::getChemistry).findFirst().orElse(null);
     }
+
+    public void updateLastSeen() {
+        lastSeen = LocalDateTime.now();
+    }
+
 }

@@ -24,6 +24,7 @@ public class DatabaseEnum {
     public static final String waladImgLink = "imgLink";
     public static final String leaderboardBoolean = "leaderboardBoolean";
     public static final String totalChemistry = "totalChemistry";
+    public static final String lastSeen = "lastSeen";
 
     // ADMINS TABLE
     public static final String adminsTable = "ADMINS";

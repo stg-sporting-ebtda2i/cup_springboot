@@ -18,6 +18,7 @@ public class CoinsController {
 
     @GetMapping
     public ResponseEntity<Object> getCoins() {
+        userService.updateLastSeen();
         return ResponseEntity.ok(
                 Map.of("coins", userService.getCoins())
         );

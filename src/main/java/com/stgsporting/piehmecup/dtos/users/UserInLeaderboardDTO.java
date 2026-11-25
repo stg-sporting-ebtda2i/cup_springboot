@@ -21,4 +21,5 @@ public class UserInLeaderboardDTO {
     private String iconUrl;
     private String iconKey;
     private Boolean confirmed;
+    private Boolean isActive;
 }

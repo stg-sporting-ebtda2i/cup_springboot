@@ -2,7 +2,6 @@ package com.stgsporting.piehmecup.services;
 
 
 import com.stgsporting.piehmecup.authentication.Authenticatable;
-import com.stgsporting.piehmecup.dtos.users.LeaderboardCoinsDTO;
 import com.stgsporting.piehmecup.dtos.users.LeaderboardDTO;
 import com.stgsporting.piehmecup.dtos.UserRegisterDTO;
 import com.stgsporting.piehmecup.dtos.users.UserCoinsDTO;
@@ -26,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -283,6 +283,11 @@ public class UserService implements AuthenticatableService {
 
             dto.setCardRating(u.getCardRating());
             dto.setChemistry(u.getTotalChemistry());
+
+            if (u.getLastSeen() == null)
+                dto.setIsActive(false);
+            else
+                dto.setIsActive(u.getLastSeen().isAfter(LocalDateTime.now().minusSeconds(90)));
             usersInLeaderboard.add(dto);
         }
 
@@ -298,6 +303,12 @@ public class UserService implements AuthenticatableService {
     public Integer getCoins() {
         User user = userRepository.findById(getAuthenticatableId()).orElseThrow(UserNotFoundException::new);
         return user.getCoins();
+    }
+
+    public void updateLastSeen() {
+        User user = userRepository.findById(getAuthenticatableId()).orElseThrow(UserNotFoundException::new);
+        user.updateLastSeen();
+        save(user);
     }
 
     public void changePassword(User user, String password) {
