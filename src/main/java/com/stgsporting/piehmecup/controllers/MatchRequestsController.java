@@ -1,7 +1,6 @@
 package com.stgsporting.piehmecup.controllers;
 
 import com.stgsporting.piehmecup.services.MatchRequestService;
-import com.stgsporting.piehmecup.services.OwnedPlayersService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -11,6 +10,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/match-request")
 public class MatchRequestsController {
+
     @Autowired
     private MatchRequestService matchRequestService;
 

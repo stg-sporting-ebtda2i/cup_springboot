@@ -141,6 +141,11 @@ public class RestResponseEntityExceptionResolver extends ResponseEntityException
         return handleExceptionDefault(ex, HttpStatus.NOT_FOUND, request);
     }
 
+    @ExceptionHandler(value = { MatchNotFoundException.class })
+    protected ResponseEntity<Object> handleMatchNotFound(MatchNotFoundException ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.NOT_FOUND, request);
+    }
+
     private ResponseEntity<Object> handleExceptionDefault(Exception ex, HttpStatus status, WebRequest request) {
         JSONObject response = new JSONObject();
         response.put("message", ex.getMessage());

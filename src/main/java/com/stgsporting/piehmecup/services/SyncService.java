@@ -13,6 +13,8 @@ public class SyncService {
     private UserService userService;
     @Autowired
     private MatchRequestService requestService;
+    @Autowired
+    private MatchService matchService;
 
     public SyncDTO sync() {
         Instant now = Instant.now();
@@ -22,6 +24,7 @@ public class SyncService {
                 userService.getCoins(),
                 requestService.getIncomingMatchRequests(userId, now),
                 requestService.getOutgoingMatchRequests(userId, now),
+                matchService.getActiveMatches(userId, now),
                 now
         );
     }

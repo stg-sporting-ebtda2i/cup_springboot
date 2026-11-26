@@ -1,4 +1,6 @@
 package com.stgsporting.piehmecup.dtos;
+import com.stgsporting.piehmecup.dtos.matchmakings.ActiveMatchDTO;
+import com.stgsporting.piehmecup.dtos.matchmakings.MatchDTO;
 import com.stgsporting.piehmecup.dtos.matchmakings.MatchRequestDTO;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -17,5 +19,6 @@ public class SyncDTO {
     private Integer coins;
     private List<MatchRequestDTO> incomingRequests;
     private List<MatchRequestDTO> outgoingRequests;
+    private List<ActiveMatchDTO> activeMatches;
     private Instant serverTime;
 }
