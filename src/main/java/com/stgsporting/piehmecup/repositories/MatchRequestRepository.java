@@ -22,6 +22,10 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest,Long>
     boolean hasActiveRequests(@Param("userId") Long userId, @Param("status") MatchRequestStatus status,
                               @Param("now") Instant now);
 
+    @EntityGraph(attributePaths = {"sender", "receiver", "match", "match.player1", "match.player2"})
+    Optional<MatchRequest> findWithDetailsById(Long id);
+
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM MatchRequest r WHERE r.id = :id")
     Optional<MatchRequest> findByIdForUpdate(@Param("id") Long id);
@@ -32,7 +36,4 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest,Long>
                                     @Param("now") Instant now);
 
     Optional<MatchRequest> findFirstBySenderIdAndStatusAndExpiresAtAfter(Long senderId, MatchRequestStatus status, Instant expiresAtAfter);
-
-    @EntityGraph(attributePaths = {"receiver", "match"})
-    Optional<MatchRequest> findWithDetailsById(Long id);
 }

@@ -4,5 +4,6 @@ public enum MatchRequestStatus {
     PENDING,
     ACCEPTED,
     DECLINED,
-    CANCELLED
+    CANCELLED,
+    EXPIRED
 }

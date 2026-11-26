@@ -12,9 +12,14 @@ public class MatchRequestsController {
     @Autowired
     private MatchRequestService matchRequestService;
 
-    @PostMapping("/{opponentId}")
+    @PostMapping("/challenge/{opponentId}")
     public ResponseEntity<Object> createRequest(@PathVariable Long opponentId) {
         return ResponseEntity.ok().body(matchRequestService.createMatchRequest(opponentId));
+    }
+
+    @GetMapping("/refresh/{requestId}")
+    public ResponseEntity<Object> getRequest(@PathVariable Long requestId) {
+        return ResponseEntity.ok().body(matchRequestService.getMatchRequest(requestId));
     }
 
 //    @GetMapping("/getLineup")

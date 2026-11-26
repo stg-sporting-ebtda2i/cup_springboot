@@ -2,6 +2,7 @@ package com.stgsporting.piehmecup.entities;
 
 import com.stgsporting.piehmecup.config.DatabaseEnum;
 import com.stgsporting.piehmecup.config.MatchmakingConfig;
+import com.stgsporting.piehmecup.enums.MatchStatus;
 import com.stgsporting.piehmecup.snapshots.SquadSnapshot;
 import jakarta.persistence.*;
 import lombok.*;
@@ -81,5 +82,11 @@ public class Match {
         this.engineVersion = engineVersion;
         this.player1Squad = player1Squad;
         this.player2Squad = player2Squad;
+    }
+
+    public MatchStatus getEffectiveStatus(Instant now) {
+        if (now.isBefore(startsAt)) return MatchStatus.SCHEDULED;
+        else if (now.isBefore(endsAt)) return MatchStatus.IN_PROGRESS;
+        return MatchStatus.COMPLETED;
     }
 }

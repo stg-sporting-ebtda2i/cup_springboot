@@ -1,5 +1,6 @@
 package com.stgsporting.piehmecup.dtos.matchmakings;
 
+import com.stgsporting.piehmecup.entities.Match;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -21,4 +22,18 @@ public class MatchDTO {
     private Instant startsAt;
     private Integer durationSeconds;
     private List<MatchEventDTO> events;
+
+    public static MatchDTO fromEntity(Match match, Instant now) {
+        MatchDTO dto = new MatchDTO();
+        dto.setId(match.getId());
+        dto.setPlayer1(match.getPlayer1().getUsername());
+        dto.setPlayer2(match.getPlayer2().getUsername());
+        dto.setStatus(match.getEffectiveStatus(now).name());
+        dto.setPlayer1Score(match.getPlayer1Score());
+        dto.setPlayer2Score(match.getPlayer2Score());
+        dto.setCreatedAt(match.getCreatedAt());
+        dto.setStartsAt(match.getStartsAt());
+        dto.setDurationSeconds(match.getDurationSeconds());
+        return dto;
+    }
 }

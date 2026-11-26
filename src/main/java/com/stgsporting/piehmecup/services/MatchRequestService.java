@@ -67,22 +67,23 @@ public class MatchRequestService {
                 .build();
 
         matchRequestRepository.save(request);
+        return MatchRequestDTO.fromEntity(request, now);
+    }
 
-        MatchRequestDTO dto = new MatchRequestDTO();
-        dto.setId(request.getId());
-        dto.setCreatedAt(request.getCreatedAt());
-        dto.setExpiresAt(request.getExpiresAt());
-        dto.setSender(request.getSender().getUsername());
-        dto.setReceiver(request.getReceiver().getUsername());
-        dto.setStatus(request.getStatus().toString());
+    public MatchRequestDTO getMatchRequest(Long matchRequestId) {
+        MatchRequest request = matchRequestRepository.findWithDetailsById(matchRequestId)
+                .orElseThrow(UnauthorizedAccessException::new);
+        Long userId = userService.getAuthenticatableId();
+        if (!request.getSender().getId().equals(userId) &&
+                request.getReceiver() != null && !request.getReceiver().getId().equals(userId))
+            throw new UnauthorizedAccessException();
+        MatchRequestDTO dto = MatchRequestDTO.fromEntity(request, Instant.now());
+        dto.getMatch().setPlayer1Score(null);
+        dto.getMatch().setPlayer2Score(null);
         return dto;
     }
 
     public List<MatchRequestDTO> getActiveMatchRequests() {
-        throw new RuntimeException("Unimplemented yet");
-    }
-
-    public MatchRequestDTO getMatchRequest() {
         throw new RuntimeException("Unimplemented yet");
     }
 

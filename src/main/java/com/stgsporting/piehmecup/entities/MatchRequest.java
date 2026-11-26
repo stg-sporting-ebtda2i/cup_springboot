@@ -63,4 +63,10 @@ public class MatchRequest {
         this.respondedAt = respondedAt;
         this.match = match;
     }
+
+    public MatchRequestStatus getEffectiveStatus(Instant now) {
+        if (status == MatchRequestStatus.PENDING && !expiresAt.isAfter(now))
+            return MatchRequestStatus.EXPIRED;
+        return status;
+    }
 }
