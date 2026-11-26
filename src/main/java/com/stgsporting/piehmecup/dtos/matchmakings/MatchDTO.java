@@ -5,6 +5,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 import java.time.Instant;
+import java.util.List;
 
 @Getter
 @Setter
@@ -19,4 +20,5 @@ public class MatchDTO {
     private Instant createdAt;
     private Instant startsAt;
     private Integer durationSeconds;
+    private List<MatchEventDTO> events;
 }
