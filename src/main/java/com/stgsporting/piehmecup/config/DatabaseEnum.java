@@ -122,4 +122,13 @@ public class DatabaseEnum {
     public static final String matchPlayer1Squad = "player1Squad";
     public static final String matchPlayer2Squad = "player2Squad";
 
+    // MATCH EVENTS TABLE
+    public static final String matchEventsTable = "MATCH_EVENTS";
+    public static final String matchEventMatchId = "matchId";
+    public static final String matchEventMinute = "eventMinute";
+    public static final String matchEventSequence = "sequenceNumber";
+    public static final String matchEventType = "type";
+    public static final String matchEventUserId = "userId";
+    public static final String matchEventPlayerId = "playerId";
+    public static final String matchEventData = "data";
 }
