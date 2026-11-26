@@ -3,11 +3,16 @@ package com.stgsporting.piehmecup.services;
 import com.stgsporting.piehmecup.config.MatchmakingConfig;
 import com.stgsporting.piehmecup.dtos.matchmakings.MatchDTO;
 import com.stgsporting.piehmecup.dtos.matchmakings.MatchRequestDTO;
+import com.stgsporting.piehmecup.engine.MatchSimulator;
+import com.stgsporting.piehmecup.engine.Side;
+import com.stgsporting.piehmecup.engine.SimulationResult;
 import com.stgsporting.piehmecup.entities.Match;
+import com.stgsporting.piehmecup.entities.MatchEvent;
 import com.stgsporting.piehmecup.entities.MatchRequest;
 import com.stgsporting.piehmecup.entities.User;
 import com.stgsporting.piehmecup.enums.MatchRequestStatus;
 import com.stgsporting.piehmecup.exceptions.*;
+import com.stgsporting.piehmecup.repositories.MatchEventRepository;
 import com.stgsporting.piehmecup.repositories.MatchRepository;
 import com.stgsporting.piehmecup.repositories.MatchRequestRepository;
 import com.stgsporting.piehmecup.repositories.UserRepository;
@@ -18,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class MatchRequestService {
@@ -32,6 +38,10 @@ public class MatchRequestService {
     private MatchRepository matchRepository;
     @Autowired
     private OwnedPlayersService ownedPlayersService;
+    @Autowired
+    private MatchEventRepository eventRepository;
+    @Autowired
+    private MatchSimulator simulator;
 
     @Transactional
     public MatchRequestDTO createMatchRequest(long opponentId) {
@@ -73,7 +83,7 @@ public class MatchRequestService {
                 .build();
 
         matchRequestRepository.save(request);
-        return MatchRequestDTO.fromEntity(request, now);
+        return MatchRequestDTO.fromEntity(request, now, null);
     }
 
     public MatchRequestDTO getMatchRequest(Long matchRequestId) {
@@ -83,7 +93,7 @@ public class MatchRequestService {
         if (!request.getSender().getId().equals(userId) &&
                 request.getReceiver() != null && !request.getReceiver().getId().equals(userId))
             throw new UnauthorizedAccessException();
-        MatchRequestDTO dto = MatchRequestDTO.fromEntity(request, Instant.now());
+        MatchRequestDTO dto = MatchRequestDTO.fromEntity(request, Instant.now(), null);
         if (dto.getMatch() != null) {
             dto.getMatch().setPlayer1Score(null);
             dto.getMatch().setPlayer2Score(null);
@@ -129,37 +139,66 @@ public class MatchRequestService {
             throw new UnauthorizedAccessException();
         if (request.getEffectiveStatus(now) != MatchRequestStatus.PENDING)
             throw new RequestNotPendingException();
-        Match match = generateMatch(request);
+
+        SquadSnapshot player1Squad = SquadSnapshot.fromLineup(ownedPlayersService.getLineup(request.getSender().getId()));
+        SquadSnapshot player2Squad = SquadSnapshot.fromLineup(ownedPlayersService.getLineup(request.getReceiver().getId()));
+
+        long seed = ThreadLocalRandom.current().nextLong();
+        SimulationResult result = simulator.simulate(player1Squad, player2Squad, seed);
+
+        Match match = Match.builder()
+                .player1(request.getSender())
+                .player2(request.getReceiver())
+                .player1Score(result.player1Score())
+                .player2Score(result.player2Score())
+                .durationSeconds(MatchmakingConfig.MATCH_DEFAULT_TIME_IN_SECONDS)
+                .engineVersion(simulator.version())
+                .player1Squad(player1Squad)
+                .player2Squad(player2Squad)
+                .seed(seed)
+                .build();
+
+        List<MatchEvent> events = result.events().stream().map(simulatedEvent -> {
+            User user;
+            if (simulatedEvent.side() == Side.PLAYER1) user = match.getPlayer1();
+            else user = match.getPlayer2();
+            return MatchEvent.builder()
+                    .match(match)
+                    .eventMinute(simulatedEvent.minute())
+                    .sequence(simulatedEvent.sequence())
+                    .eventType(simulatedEvent.type())
+                    .user(user)
+                    .playerId(simulatedEvent.playerId())
+                    .eventData(simulatedEvent.data())
+                    .build();
+        }).toList();
+        matchRepository.save(match);
+        eventRepository.saveAll(events);
+
         request.setMatch(match);
         request.setStatus(MatchRequestStatus.ACCEPTED);
         request.setRespondedAt(now);
-        return MatchDTO.fromEntity(match, now);
+
+        List<User> users = userRepository.lockAllByIdOrderById(
+                List.of(request.getSender().getId(), request.getReceiver().getId()));
+        for (User u : users) {
+            u.setRemMatchesCount(u.getRemMatchesCount()-1);
+        }
+        userRepository.saveAll(users);
+
+        return MatchDTO.fromEntity(match, now, events);
     }
 
     public List<MatchRequestDTO> getIncomingMatchRequests(Long userId, Instant now) {
         List<MatchRequest> requests = matchRequestRepository.findIncoming(userId,
                 MatchRequestStatus.PENDING, now);
-        return requests.stream().map((req) -> MatchRequestDTO.fromEntity(req, now)).toList();
+        return requests.stream().map((req) -> MatchRequestDTO.fromEntity(req, now, null)).toList();
     }
 
     public List<MatchRequestDTO> getOutgoingMatchRequests(Long userId, Instant now) {
         List<MatchRequest> requests = matchRequestRepository.findOutgoing(userId,
                 MatchRequestStatus.PENDING, now);
-        return requests.stream().map((req) -> MatchRequestDTO.fromEntity(req, now)).toList();
-    }
-
-    private Match generateMatch(MatchRequest request) {
-        Match match = Match.builder()
-                .player1(request.getSender())
-                .player2(request.getReceiver())
-                .player1Score(10)
-                .player2Score(1)
-                .durationSeconds(MatchmakingConfig.MATCH_DEFAULT_TIME_IN_SECONDS)
-                .engineVersion("1.0")
-                .player1Squad(SquadSnapshot.fromLineup(ownedPlayersService.getLineup(request.getSender().getId())))
-                .player2Squad(SquadSnapshot.fromLineup(ownedPlayersService.getLineup(request.getReceiver().getId())))
-                .build();
-        return match;
+        return requests.stream().map((req) -> MatchRequestDTO.fromEntity(req, now, null)).toList();
     }
 
 }

@@ -121,6 +121,7 @@ public class DatabaseEnum {
     public static final String matchEndsAt = "endsAt";
     public static final String matchDurationSeconds = "durationSeconds";
     public static final String matchEngineVersion = "engineVersion";
+    public static final String matchSeed = "seed";
     public static final String matchPlayer1Squad = "player1Squad";
     public static final String matchPlayer2Squad = "player2Squad";
 

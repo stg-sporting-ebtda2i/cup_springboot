@@ -65,10 +65,13 @@ public class Match {
     @Column(name = DatabaseEnum.matchPlayer2Squad, nullable = false, updatable = false)
     private SquadSnapshot player2Squad;
 
+    @Column(name = DatabaseEnum.matchSeed, nullable = false)
+    private Long seed;
+
     @Builder
     private Match(User player1, User player2, Integer player1Score, Integer player2Score,
                   Instant createdAt, Instant startsAt, Integer durationSeconds,
-                  String engineVersion, SquadSnapshot player1Squad, SquadSnapshot player2Squad) {
+                  String engineVersion, SquadSnapshot player1Squad, SquadSnapshot player2Squad, Long seed) {
         this.player1 = player1;
         this.player2 = player2;
         this.player1Score = player1Score;
@@ -82,6 +85,7 @@ public class Match {
         this.engineVersion = engineVersion;
         this.player1Squad = player1Squad;
         this.player2Squad = player2Squad;
+        this.seed = seed;
     }
 
     public MatchStatus getEffectiveStatus(Instant now) {

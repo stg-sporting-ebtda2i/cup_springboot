@@ -1,11 +1,13 @@
 package com.stgsporting.piehmecup.dtos.matchmakings;
 
+import com.stgsporting.piehmecup.entities.MatchEvent;
 import com.stgsporting.piehmecup.entities.MatchRequest;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 
 import java.time.Instant;
+import java.util.List;
 
 @Getter
 @Setter
@@ -20,7 +22,7 @@ public class MatchRequestDTO {
     private Instant respondedAt;
     private MatchDTO match;
 
-    public static MatchRequestDTO fromEntity(MatchRequest request, Instant now) {
+    public static MatchRequestDTO fromEntity(MatchRequest request, Instant now, List<MatchEvent> events) {
         MatchRequestDTO dto = new MatchRequestDTO();
         dto.setId(request.getId());
         dto.setSender(request.getSender().getUsername());
@@ -32,7 +34,7 @@ public class MatchRequestDTO {
         if (request.getMatch() == null)
             dto.setMatch(null);
         else
-            dto.setMatch(MatchDTO.fromEntity(request.getMatch(), now));
+            dto.setMatch(MatchDTO.fromEntity(request.getMatch(), now, events));
         return dto;
     }
 }
