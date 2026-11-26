@@ -41,25 +41,4 @@ public class MatchRequestsController {
         return ResponseEntity.ok().body(Map.of("message", "Request declined successfully"));
     }
 
-//    @GetMapping("/getLineup")
-//    public ResponseEntity<Object> getLineup(){
-//        return ResponseEntity.ok().body(ownedPlayersService.getLineup());
-//    }
-//
-//    @GetMapping("/getLineup/{userId}")
-//    public ResponseEntity<Object> getLineup(@PathVariable Long userId){
-//        return ResponseEntity.ok().body(ownedPlayersService.getLineup(userId));
-//    }
-//
-//    @PatchMapping("/buy/{playerId}")
-//    public ResponseEntity<Object> addPlayerToUser(@PathVariable Long playerId){
-//        ownedPlayersService.addPlayerToUser(playerId);
-//        return ResponseEntity.ok().body("Player purchased successfully");
-//    }
-//
-//    @PatchMapping("/sell/{playerId}")
-//    public ResponseEntity<Object> removePlayerFromUser(@PathVariable Long playerId){
-//        ownedPlayersService.removePlayerFromUser(playerId);
-//        return ResponseEntity.ok().body("Player sold successfully");
-//    }
 }

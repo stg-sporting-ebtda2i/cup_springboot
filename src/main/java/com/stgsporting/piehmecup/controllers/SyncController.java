@@ -1,5 +1,7 @@
 package com.stgsporting.piehmecup.controllers;
 
+import com.stgsporting.piehmecup.services.MatchRequestService;
+import com.stgsporting.piehmecup.services.SyncService;
 import com.stgsporting.piehmecup.services.UserService;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,16 +13,14 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/coins")
-public class CoinsController {
+@RequestMapping("/sync")
+public class SyncController {
+
     @Autowired
-    private UserService userService;
+    private SyncService syncService;
 
     @GetMapping
-    public ResponseEntity<Object> getCoins() {
-        userService.updateLastSeen();
-        return ResponseEntity.ok(
-                Map.of("coins", userService.getCoins())
-        );
+    public ResponseEntity<Object> sync() {
+        return ResponseEntity.ok().body(syncService.sync());
     }
 }

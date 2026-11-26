@@ -193,8 +193,8 @@ public class User extends BaseEntity implements Authenticatable {
                 .map(OwnedPlayer::getChemistry).findFirst().orElse(null);
     }
 
-    public void updateLastSeen() {
-        lastSeen = Instant.now();
+    public void updateLastSeen(Instant lastSeen) {
+        this.lastSeen = lastSeen;
     }
 
     public boolean shouldUpdateMatchesQuota() {

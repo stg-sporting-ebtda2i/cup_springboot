@@ -30,11 +30,14 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest,Long>
     @EntityGraph(attributePaths = {"sender", "receiver"})
     Optional<MatchRequest> findWithDetailsByIdAndLock(Long id);
 
-
     @Query("select r from MatchRequest r join fetch r.sender " +
             "where r.receiver.id = :userId and r.status = :status and r.expiresAt > :now")
     List<MatchRequest> findIncoming(@Param("userId") Long userId, @Param("status") MatchRequestStatus status,
                                     @Param("now") Instant now);
 
-    Optional<MatchRequest> findFirstBySenderIdAndStatusAndExpiresAtAfter(Long senderId, MatchRequestStatus status, Instant expiresAtAfter);
+    @Query("select r from MatchRequest r join fetch r.receiver " +
+            "where r.sender.id = :userId and r.status = :status and r.expiresAt > :now")
+    List<MatchRequest> findOutgoing(@Param("userId") Long userId, @Param("status") MatchRequestStatus status,
+                                    @Param("now") Instant now);
+
 }

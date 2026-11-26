@@ -134,9 +134,16 @@ public class MatchRequestService {
         return MatchDTO.fromEntity(match, now);
     }
 
+    public List<MatchRequestDTO> getIncomingMatchRequests(Long userId, Instant now) {
+        List<MatchRequest> requests = matchRequestRepository.findIncoming(userId,
+                MatchRequestStatus.PENDING, now);
+        return requests.stream().map((req) -> MatchRequestDTO.fromEntity(req, now)).toList();
+    }
 
-    public List<MatchRequestDTO> getActiveMatchRequests() {
-        throw new RuntimeException("Unimplemented yet");
+    public List<MatchRequestDTO> getOutgoingMatchRequests(Long userId, Instant now) {
+        List<MatchRequest> requests = matchRequestRepository.findOutgoing(userId,
+                MatchRequestStatus.PENDING, now);
+        return requests.stream().map((req) -> MatchRequestDTO.fromEntity(req, now)).toList();
     }
 
     private Match generateMatch(MatchRequest request) {

@@ -303,9 +303,9 @@ public class UserService implements AuthenticatableService {
         return user.getCoins();
     }
 
-    public void updateLastSeen() {
+    public void updateLastSeen(Instant now) {
         User user = userRepository.findById(getAuthenticatableId()).orElseThrow(UserNotFoundException::new);
-        user.updateLastSeen();
+        user.updateLastSeen(now);
         save(user);
     }
 
