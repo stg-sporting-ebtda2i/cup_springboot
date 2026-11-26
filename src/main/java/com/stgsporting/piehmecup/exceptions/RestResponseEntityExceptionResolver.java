@@ -132,8 +132,13 @@ public class RestResponseEntityExceptionResolver extends ResponseEntityException
     }
 
     @ExceptionHandler(value = { RequestNotPendingException.class })
-    protected ResponseEntity<Object> RequestNotPending(RequestNotPendingException ex, WebRequest request) {
+    protected ResponseEntity<Object> handleRequestNotPending(RequestNotPendingException ex, WebRequest request) {
         return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { RequestNotFoundException.class })
+    protected ResponseEntity<Object> handleRequestNotFound(RequestNotFoundException ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.NOT_FOUND, request);
     }
 
     private ResponseEntity<Object> handleExceptionDefault(Exception ex, HttpStatus status, WebRequest request) {

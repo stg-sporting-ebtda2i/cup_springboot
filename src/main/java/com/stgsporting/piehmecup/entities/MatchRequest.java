@@ -48,7 +48,7 @@ public class MatchRequest {
     @Column(name = DatabaseEnum.matchRequestRespondedAt)
     private Instant respondedAt;
 
-    @OneToOne(fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
     @JoinColumn(name = DatabaseEnum.matchRequestMatchId, unique = true)
     private Match match;
 

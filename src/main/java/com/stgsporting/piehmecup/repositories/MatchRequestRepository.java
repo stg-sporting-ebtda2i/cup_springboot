@@ -26,6 +26,10 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest,Long>
     @Query("SELECT r FROM MatchRequest r WHERE r.id = :id")
     Optional<MatchRequest> findByIdForUpdate(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"sender", "receiver"})
+    Optional<MatchRequest> findWithDetailsByIdAndLock(Long id);
+
 
     @Query("select r from MatchRequest r join fetch r.sender " +
             "where r.receiver.id = :userId and r.status = :status and r.expiresAt > :now")

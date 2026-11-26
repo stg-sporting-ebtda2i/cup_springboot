@@ -30,6 +30,17 @@ public class MatchRequestsController {
         return ResponseEntity.ok().body(Map.of("message", "Request cancelled successfully"));
     }
 
+    @PostMapping("/accept/{requestId}")
+    public ResponseEntity<Object> acceptRequest(@PathVariable Long requestId) {
+        return ResponseEntity.ok().body(matchRequestService.acceptMatchRequest(requestId));
+    }
+
+    @PostMapping("/decline/{requestId}")
+    public ResponseEntity<Object> declineRequest(@PathVariable Long requestId) {
+        matchRequestService.declineMatchRequest(requestId);
+        return ResponseEntity.ok().body(Map.of("message", "Request declined successfully"));
+    }
+
 //    @GetMapping("/getLineup")
 //    public ResponseEntity<Object> getLineup(){
 //        return ResponseEntity.ok().body(ownedPlayersService.getLineup());
