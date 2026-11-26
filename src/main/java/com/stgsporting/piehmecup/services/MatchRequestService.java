@@ -83,11 +83,23 @@ public class MatchRequestService {
         return dto;
     }
 
-    public List<MatchRequestDTO> getActiveMatchRequests() {
-        throw new RuntimeException("Unimplemented yet");
+    public void cancelMatchRequest(Long requestId) {
+        long userId = userService.getAuthenticatableId();
+        MatchRequest request = matchRequestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(UnauthorizedAccessException::new);
+        Instant now = Instant.now();
+        if (!request.getSender().getId().equals(userId))
+            throw new UnauthorizedAccessException();
+        if (!request.getEffectiveStatus(now).equals(MatchRequestStatus.PENDING))
+            throw new RequestNotPendingException();
+        request.setStatus(MatchRequestStatus.CANCELLED);
+        request.setRespondedAt(now);
+        request.setExpiresAt(now);
+        matchRequestRepository.save(request);
     }
 
-    public void cancelMatchRequest() {
+
+    public List<MatchRequestDTO> getActiveMatchRequests() {
         throw new RuntimeException("Unimplemented yet");
     }
 

@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/match-request")
 public class MatchRequestsController {
@@ -20,6 +22,12 @@ public class MatchRequestsController {
     @GetMapping("/refresh/{requestId}")
     public ResponseEntity<Object> getRequest(@PathVariable Long requestId) {
         return ResponseEntity.ok().body(matchRequestService.getMatchRequest(requestId));
+    }
+
+    @PostMapping("/cancel/{requestId}")
+    public ResponseEntity<Object> cancelRequest(@PathVariable Long requestId) {
+        matchRequestService.cancelMatchRequest(requestId);
+        return ResponseEntity.ok().body(Map.of("message", "Request cancelled successfully"));
     }
 
 //    @GetMapping("/getLineup")
