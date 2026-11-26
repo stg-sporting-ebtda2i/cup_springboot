@@ -97,4 +97,26 @@ public class DatabaseEnum {
     // SELECTED POSITION TABLE
     public static final String selectedPositionId = "positionId";
     public static final String date = "date";
+
+    // MATCH REQUESTS TABLE
+    public static final String matchRequestsTable = "MATCH_REQUESTS";
+    public static final String matchRequestSenderId = "senderId";
+    public static final String matchRequestReceiverId = "receiverId";
+    public static final String matchRequestStatus = "status";
+    public static final String matchRequestCreatedAt = "createdAt";
+    public static final String matchRequestExpiresAt = "expiresAt";
+    public static final String matchRequestRespondedAt = "respondedAt";
+    public static final String matchRequestMatchId = "matchId";
+
+    // MATCHES TABLE
+    public static final String matchesTable = "MATCHES";
+    public static final String matchPlayer1Id = "player1Id";
+    public static final String matchPlayer2Id = "player2Id";
+    public static final String matchPlayer1Score = "player1Score";
+    public static final String matchPlayer2Score = "player2Score";
+    public static final String matchCreatedAt = "createdAt";
+    public static final String matchStartsAt = "startsAt";
+    public static final String matchEndsAt = "endsAt";
+    public static final String matchDurationSeconds = "durationSeconds";
+    public static final String matchEngineVersion = "engineVersion";
 }
