@@ -2,8 +2,11 @@ package com.stgsporting.piehmecup.entities;
 
 import com.stgsporting.piehmecup.config.DatabaseEnum;
 import com.stgsporting.piehmecup.config.MatchmakingConfig;
+import com.stgsporting.piehmecup.snapshots.SquadSnapshot;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 
@@ -53,10 +56,18 @@ public class Match {
     @Column(name = DatabaseEnum.matchEngineVersion, nullable = false)
     private String engineVersion;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = DatabaseEnum.matchPlayer1Squad, nullable = false, updatable = false)
+    private SquadSnapshot player1Squad;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = DatabaseEnum.matchPlayer2Squad, nullable = false, updatable = false)
+    private SquadSnapshot player2Squad;
+
     @Builder
     private Match(User player1, User player2, Integer player1Score, Integer player2Score,
                   Instant createdAt, Instant startsAt, Integer durationSeconds,
-                  String engineVersion) {
+                  String engineVersion, SquadSnapshot player1Squad, SquadSnapshot player2Squad) {
         this.player1 = player1;
         this.player2 = player2;
         this.player1Score = player1Score;
@@ -68,5 +79,7 @@ public class Match {
                 MatchmakingConfig.MATCH_DEFAULT_TIME_IN_SECONDS : durationSeconds;
         this.endsAt = this.startsAt.plusSeconds(this.durationSeconds);
         this.engineVersion = engineVersion;
+        this.player1Squad = player1Squad;
+        this.player2Squad = player2Squad;
     }
 }
