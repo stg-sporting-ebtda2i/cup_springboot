@@ -25,6 +25,8 @@ public class DatabaseEnum {
     public static final String leaderboardBoolean = "leaderboardBoolean";
     public static final String totalChemistry = "totalChemistry";
     public static final String lastSeen = "lastSeen";
+    public static final String remMatchesCount = "remMatches";
+    public static final String matchesQuotaResetAt = "matchesQuotaResetAt";
 
     // ADMINS TABLE
     public static final String adminsTable = "ADMINS";

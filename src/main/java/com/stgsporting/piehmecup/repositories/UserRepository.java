@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.List;
 
@@ -166,4 +168,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countBySchoolYear(SchoolYear schoolYear);
 
     List<User> findAllBySchoolYear(SchoolYear schoolYear);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE User u SET u.remMatchesCount = :remMatchesCount, " +
+            "u.matchesQuotaResetAt = :matchesQuotaResetAt " +
+            "WHERE u.id = :userId AND u.matchesQuotaResetAt<=:now")
+    int updateMatchesQuota(@Param("remMatchesCount") Integer remMatchesCount,
+    @Param("matchesQuotaResetAt") Instant matchesQuotaResetAt, @Param("userId") Long userId,
+    @Param("now") Instant now);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id in :ids order by u.id")
+    List<User> lockAllByIdOrderById(@Param("ids") Collection<Long> ids);
 }

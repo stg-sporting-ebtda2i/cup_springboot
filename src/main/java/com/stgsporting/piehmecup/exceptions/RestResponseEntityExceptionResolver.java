@@ -105,6 +105,32 @@ public class RestResponseEntityExceptionResolver extends ResponseEntityException
         return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
     }
 
+    @ExceptionHandler(value = { AlreadyHaveActiveMatchRequest.class })
+    protected ResponseEntity<Object> handleAlreadyHaveActiveMatchRequest(AlreadyHaveActiveMatchRequest ex,
+                                                                         WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { AlreadyHaveActiveMatch.class })
+    protected ResponseEntity<Object> handleAlreadyHaveActiveMatch(AlreadyHaveActiveMatch ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { NotEnoughMatchQuota.class })
+    protected ResponseEntity<Object> handleNotEnoughMatchQuota(NotEnoughMatchQuota ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { ChallengingSameUser.class })
+    protected ResponseEntity<Object> handleChallengingSameUser(ChallengingSameUser ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { ChallengingOfflineUser.class })
+    protected ResponseEntity<Object> handleChallengingOfflineUser(ChallengingOfflineUser ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
     private ResponseEntity<Object> handleExceptionDefault(Exception ex, HttpStatus status, WebRequest request) {
         JSONObject response = new JSONObject();
         response.put("message", ex.getMessage());

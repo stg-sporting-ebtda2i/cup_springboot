@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -284,12 +285,7 @@ public class UserService implements AuthenticatableService {
 
             dto.setCardRating(u.getCardRating());
             dto.setChemistry(u.getTotalChemistry());
-
-            if (u.getLastSeen() == null)
-                dto.setIsActive(false);
-            else
-                dto.setIsActive(u.getLastSeen().isAfter
-                        (Instant.now().minusSeconds(MatchmakingConfig.ONLINE_THRESHOLD_SECONDS)));
+            dto.setIsActive(u.isActive());
             usersInLeaderboard.add(dto);
         }
 
@@ -311,6 +307,19 @@ public class UserService implements AuthenticatableService {
         User user = userRepository.findById(getAuthenticatableId()).orElseThrow(UserNotFoundException::new);
         user.updateLastSeen();
         save(user);
+    }
+
+    @Transactional
+    public User checkMatchesQuota() {
+        User user = userRepository.findById(getAuthenticatableId()).orElseThrow(UserNotFoundException::new);
+        if (!user.shouldUpdateMatchesQuota()) return user;
+        Integer remMatchesCount = MatchmakingConfig.USER_MATCHES_QUOTA_LIMIT;
+        Instant matchesQuotaResetAt = user.getMatchesQuotaResetAt()
+                .plus(MatchmakingConfig.USER_MATCHES_QUOTA_DAYS, ChronoUnit.DAYS);
+        userRepository.updateMatchesQuota(remMatchesCount, matchesQuotaResetAt, user.getId(), Instant.now());
+        user.setRemMatchesCount(remMatchesCount);
+        user.setMatchesQuotaResetAt(matchesQuotaResetAt);
+        return user;
     }
 
     public void changePassword(User user, String password) {
