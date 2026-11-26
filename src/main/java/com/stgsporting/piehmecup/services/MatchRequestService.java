@@ -84,8 +84,10 @@ public class MatchRequestService {
                 request.getReceiver() != null && !request.getReceiver().getId().equals(userId))
             throw new UnauthorizedAccessException();
         MatchRequestDTO dto = MatchRequestDTO.fromEntity(request, Instant.now());
-        dto.getMatch().setPlayer1Score(null);
-        dto.getMatch().setPlayer2Score(null);
+        if (dto.getMatch() != null) {
+            dto.getMatch().setPlayer1Score(null);
+            dto.getMatch().setPlayer2Score(null);
+        }
         return dto;
     }
 

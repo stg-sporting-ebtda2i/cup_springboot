@@ -4,5 +4,5 @@ public class RequestNotPendingException extends RuntimeException {
     public RequestNotPendingException(String message) {
         super(message);
     }
-    public RequestNotPendingException() {super("Match has already started");}
+    public RequestNotPendingException() {super("Match request is no longer pending");}
 }
