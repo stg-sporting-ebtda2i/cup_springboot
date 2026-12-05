@@ -105,6 +105,47 @@ public class RestResponseEntityExceptionResolver extends ResponseEntityException
         return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
     }
 
+    @ExceptionHandler(value = { AlreadyHaveActiveMatchRequest.class })
+    protected ResponseEntity<Object> handleAlreadyHaveActiveMatchRequest(AlreadyHaveActiveMatchRequest ex,
+                                                                         WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { AlreadyHaveActiveMatch.class })
+    protected ResponseEntity<Object> handleAlreadyHaveActiveMatch(AlreadyHaveActiveMatch ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { NotEnoughMatchQuota.class })
+    protected ResponseEntity<Object> handleNotEnoughMatchQuota(NotEnoughMatchQuota ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { ChallengingSameUser.class })
+    protected ResponseEntity<Object> handleChallengingSameUser(ChallengingSameUser ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { ChallengingOfflineUser.class })
+    protected ResponseEntity<Object> handleChallengingOfflineUser(ChallengingOfflineUser ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { RequestNotPendingException.class })
+    protected ResponseEntity<Object> handleRequestNotPending(RequestNotPendingException ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(value = { RequestNotFoundException.class })
+    protected ResponseEntity<Object> handleRequestNotFound(RequestNotFoundException ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.NOT_FOUND, request);
+    }
+
+    @ExceptionHandler(value = { MatchNotFoundException.class })
+    protected ResponseEntity<Object> handleMatchNotFound(MatchNotFoundException ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.NOT_FOUND, request);
+    }
+
     private ResponseEntity<Object> handleExceptionDefault(Exception ex, HttpStatus status, WebRequest request) {
         JSONObject response = new JSONObject();
         response.put("message", ex.getMessage());

@@ -24,6 +24,9 @@ public class DatabaseEnum {
     public static final String waladImgLink = "imgLink";
     public static final String leaderboardBoolean = "leaderboardBoolean";
     public static final String totalChemistry = "totalChemistry";
+    public static final String lastSeen = "lastSeen";
+    public static final String remMatchesCount = "remMatches";
+    public static final String matchesQuotaResetAt = "matchesQuotaResetAt";
 
     // ADMINS TABLE
     public static final String adminsTable = "ADMINS";
@@ -96,4 +99,39 @@ public class DatabaseEnum {
     // SELECTED POSITION TABLE
     public static final String selectedPositionId = "positionId";
     public static final String date = "date";
+
+    // MATCH REQUESTS TABLE
+    public static final String matchRequestsTable = "MATCH_REQUESTS";
+    public static final String matchRequestSenderId = "senderId";
+    public static final String matchRequestReceiverId = "receiverId";
+    public static final String matchRequestStatus = "status";
+    public static final String matchRequestCreatedAt = "createdAt";
+    public static final String matchRequestExpiresAt = "expiresAt";
+    public static final String matchRequestRespondedAt = "respondedAt";
+    public static final String matchRequestMatchId = "matchId";
+
+    // MATCHES TABLE
+    public static final String matchesTable = "MATCHES";
+    public static final String matchPlayer1Id = "player1Id";
+    public static final String matchPlayer2Id = "player2Id";
+    public static final String matchPlayer1Score = "player1Score";
+    public static final String matchPlayer2Score = "player2Score";
+    public static final String matchCreatedAt = "createdAt";
+    public static final String matchStartsAt = "startsAt";
+    public static final String matchEndsAt = "endsAt";
+    public static final String matchDurationSeconds = "durationSeconds";
+    public static final String matchEngineVersion = "engineVersion";
+    public static final String matchSeed = "seed";
+    public static final String matchPlayer1Squad = "player1Squad";
+    public static final String matchPlayer2Squad = "player2Squad";
+
+    // MATCH EVENTS TABLE
+    public static final String matchEventsTable = "MATCH_EVENTS";
+    public static final String matchEventMatchId = "matchId";
+    public static final String matchEventMinute = "eventMinute";
+    public static final String matchEventSequence = "sequenceNumber";
+    public static final String matchEventType = "type";
+    public static final String matchEventUserId = "userId";
+    public static final String matchEventPlayerId = "playerId";
+    public static final String matchEventData = "data";
 }

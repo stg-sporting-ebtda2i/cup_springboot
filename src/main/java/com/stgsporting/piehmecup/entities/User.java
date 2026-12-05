@@ -1,8 +1,10 @@
 package com.stgsporting.piehmecup.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.stgsporting.piehmecup.authentication.Authenticatable;
 import com.stgsporting.piehmecup.config.DatabaseEnum;
+import com.stgsporting.piehmecup.config.MatchmakingConfig;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -11,6 +13,8 @@ import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -99,6 +103,16 @@ public class User extends BaseEntity implements Authenticatable {
     @JoinColumn(name = DatabaseEnum.selectedPositionId)
     private Position selectedPosition;
 
+    @Column(name = DatabaseEnum.lastSeen)
+    private Instant lastSeen;
+
+    @Column(name = DatabaseEnum.remMatchesCount, nullable = false)
+    private Integer remMatchesCount = MatchmakingConfig.USER_MATCHES_QUOTA_LIMIT;
+
+    @Column(name = DatabaseEnum.matchesQuotaResetAt, nullable = false)
+    private Instant matchesQuotaResetAt = Instant.now()
+            .plus(MatchmakingConfig.USER_MATCHES_QUOTA_DAYS, ChronoUnit.DAYS);
+
     public void setPassword(String password) {
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
         this.password = encoder.encode(password);
@@ -178,4 +192,26 @@ public class User extends BaseEntity implements Authenticatable {
         return ownedPlayers.stream().filter(op -> op.getPlayer().equals(player))
                 .map(OwnedPlayer::getChemistry).findFirst().orElse(null);
     }
+
+    public void updateLastSeen(Instant lastSeen) {
+        this.lastSeen = lastSeen;
+    }
+
+    public boolean shouldUpdateMatchesQuota() {
+        return Instant.now().isAfter(matchesQuotaResetAt);
+    }
+
+    public boolean haveQuotaToPlayMatch() {
+        return  remMatchesCount > 0;
+    }
+
+    @JsonIgnore
+    public boolean isActive() {
+        if (getLastSeen() == null)
+            return false;
+        else
+            return getLastSeen().isAfter
+                    (Instant.now().minusSeconds(MatchmakingConfig.ONLINE_THRESHOLD_SECONDS));
+    }
+
 }
