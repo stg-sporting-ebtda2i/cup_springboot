@@ -182,7 +182,10 @@ public class MatchRequestService {
         List<User> users = userRepository.lockAllByIdOrderById(
                 List.of(request.getSender().getId(), request.getReceiver().getId()));
         for (User u : users) {
-            u.setRemMatchesCount(u.getRemMatchesCount()-1);
+            if (u.getRemMatchesCount() > 1)
+                u.setRemMatchesCount(u.getRemMatchesCount()-1);
+            else
+                throw new NotEnoughMatchQuota();
         }
         userRepository.saveAll(users);
 
