@@ -166,7 +166,6 @@ public class UserService implements AuthenticatableService {
 
             user.setUsername(username);
             user.setPassword(password);
-            usersWithPassword.put(username, password);
 
             user.setQuizId(quizIds.get(username));
             user.setConfirmed(true);
@@ -181,7 +180,8 @@ public class UserService implements AuthenticatableService {
             user.addIcon(defaultIcon);
             user.addPosition(defaultPos);
 
-            userRepository.save(user);
+            User savedUser = userRepository.save(user);
+            usersWithPassword.put(username, Map.of("password", password, "id", savedUser.getId()));
         }
 
         return usersWithPassword;
