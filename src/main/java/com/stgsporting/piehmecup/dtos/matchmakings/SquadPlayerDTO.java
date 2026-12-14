@@ -15,9 +15,10 @@ public class SquadPlayerDTO {
     private String nationality;
     private String club;
     private String league;
+    private Boolean userControlled;
 
     public static SquadPlayerDTO from(PlayerSnapshot p) {
         return new SquadPlayerDTO(p.getPlayerId(), p.getName(), p.getImgLink(), p.getRating(),
-                p.getPosition(), p.getNationality(), p.getClub(), p.getLeague());
+                p.getPosition(), p.getNationality(), p.getClub(), p.getLeague(), p.isUserControlled());
     }
 }

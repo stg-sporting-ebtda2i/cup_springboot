@@ -146,6 +146,11 @@ public class RestResponseEntityExceptionResolver extends ResponseEntityException
         return handleExceptionDefault(ex, HttpStatus.NOT_FOUND, request);
     }
 
+    @ExceptionHandler(value = { UserPositionNotSelectedException.class })
+    protected ResponseEntity<Object> handleUserPositionNotSelectedException(UserPositionNotSelectedException ex, WebRequest request) {
+        return handleExceptionDefault(ex, HttpStatus.BAD_REQUEST, request);
+    }
+
     private ResponseEntity<Object> handleExceptionDefault(Exception ex, HttpStatus status, WebRequest request) {
         JSONObject response = new JSONObject();
         response.put("message", ex.getMessage());

@@ -42,6 +42,8 @@ public class MatchRequestService {
     private MatchEventRepository eventRepository;
     @Autowired
     private MatchSimulator simulator;
+    @Autowired
+    private SquadSnapshotFactory squadSnapshotFactory;
 
     @Transactional
     public MatchRequestDTO createMatchRequest(long opponentId) {
@@ -140,8 +142,8 @@ public class MatchRequestService {
         if (request.getEffectiveStatus(now) != MatchRequestStatus.PENDING)
             throw new RequestNotPendingException();
 
-        SquadSnapshot player1Squad = SquadSnapshot.fromLineup(ownedPlayersService.getLineup(request.getSender().getId()));
-        SquadSnapshot player2Squad = SquadSnapshot.fromLineup(ownedPlayersService.getLineup(request.getReceiver().getId()));
+        SquadSnapshot player1Squad = squadSnapshotFactory.forUser(request.getSender());
+        SquadSnapshot player2Squad = squadSnapshotFactory.forUser(request.getReceiver());
 
         long seed = ThreadLocalRandom.current().nextLong();
         SimulationResult result = simulator.simulate(player1Squad, player2Squad, seed);

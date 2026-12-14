@@ -2,10 +2,12 @@ package com.stgsporting.piehmecup.snapshots;
 
 import com.stgsporting.piehmecup.dtos.players.PlayerDTO;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class PlayerSnapshot {
@@ -19,6 +21,20 @@ public class PlayerSnapshot {
     private String club;
     private String league;
     private String position;
+    private boolean userControlled;
+
+    public PlayerSnapshot(Long playerId, Integer rating, String imgLink, String name,
+                          String nationality, String club, String league, String position) {
+        this.playerId = playerId;
+        this.rating = rating;
+        this.imgLink = imgLink;
+        this.name = name;
+        this.nationality = nationality;
+        this.club = club;
+        this.league = league;
+        this.position = position;
+        this.userControlled = false;
+    }
 
     public static PlayerSnapshot fromDTO(PlayerDTO dto) {
         PlayerSnapshot snapshot = new PlayerSnapshot();
