@@ -31,6 +31,9 @@ public class SquadSnapshotFactory {
                 .position(position.getName())
                 .userControlled(true)
                 .name(user.getUsername())
+                .club("Follow The Star")
+                .league("Follow The Star")
+                .nationality("Egypt")
                 .build());
         return new SquadSnapshot(players);
     }
