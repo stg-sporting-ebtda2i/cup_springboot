@@ -10,6 +10,7 @@ public class SquadPlayerDTO {
     private Long playerId;
     private String name;
     private String imgLink;
+    private String imgKey;
     private Integer rating;
     private String position;
     private String nationality;
@@ -18,7 +19,7 @@ public class SquadPlayerDTO {
     private Boolean userControlled;
 
     public static SquadPlayerDTO from(PlayerSnapshot p) {
-        return new SquadPlayerDTO(p.getPlayerId(), p.getName(), p.getImgLink(), p.getRating(),
+        return new SquadPlayerDTO(p.getPlayerId(), p.getName(), p.getImgLink(), p.getImgKey(), p.getRating(),
                 p.getPosition(), p.getNationality(), p.getClub(), p.getLeague(), p.isUserControlled());
     }
 }
