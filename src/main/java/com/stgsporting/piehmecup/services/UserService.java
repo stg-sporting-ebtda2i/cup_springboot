@@ -310,8 +310,8 @@ public class UserService implements AuthenticatableService {
     }
 
     @Transactional
-    public User checkMatchesQuota() {
-        User user = userRepository.findById(getAuthenticatableId()).orElseThrow(UserNotFoundException::new);
+    public User checkMatchesQuota(Long id) {
+        User user = userRepository.findById(id).orElseThrow(UserNotFoundException::new);
         if (!user.shouldUpdateMatchesQuota()) return user;
         Integer remMatchesCount = MatchmakingConfig.USER_MATCHES_QUOTA_LIMIT;
         Instant matchesQuotaResetAt = user.getMatchesQuotaResetAt()

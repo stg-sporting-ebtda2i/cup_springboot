@@ -37,8 +37,6 @@ public class MatchRequestService {
     @Autowired
     private MatchRepository matchRepository;
     @Autowired
-    private OwnedPlayersService ownedPlayersService;
-    @Autowired
     private MatchEventRepository eventRepository;
     @Autowired
     private MatchSimulator simulator;
@@ -54,8 +52,6 @@ public class MatchRequestService {
 
         List<User> users = userRepository.lockAllByIdOrderById(List.of(userId, opponentId));
         if (users.size() != 2) throw new UserNotFoundException();
-        User user = users.stream().filter(u -> u.getId().equals(userId)).findFirst().orElseThrow();
-        User opponent = users.stream().filter(u -> u.getId().equals(opponentId)).findFirst().orElseThrow();
 
         Instant now = Instant.now();
 
@@ -65,10 +61,15 @@ public class MatchRequestService {
         if (matchRepository.hasActiveMatch(userId, now))
             throw new AlreadyHaveActiveMatch();
 
-        user = userService.checkMatchesQuota();
+        User user = userService.checkMatchesQuota(userId);
+        User opponent = userService.checkMatchesQuota(opponentId);
 
         if (!user.haveQuotaToPlayMatch())
             throw new NotEnoughMatchQuota();
+
+        if (!opponent.haveQuotaToPlayMatch())
+            throw new NotEnoughMatchQuota("This player doesn't have enough quota to " +
+                    "   play this match\nChallenge another one");
 
         if (!opponent.isActive())
             throw new ChallengingOfflineUser();
@@ -142,6 +143,18 @@ public class MatchRequestService {
         if (request.getEffectiveStatus(now) != MatchRequestStatus.PENDING)
             throw new RequestNotPendingException();
 
+        List<User> users = userRepository.lockAllByIdOrderById(
+                List.of(request.getSender().getId(), request.getReceiver().getId()));
+        for (User u : users) {
+            if (u.getRemMatchesCount() > 0)
+                u.setRemMatchesCount(u.getRemMatchesCount()-1);
+            else {
+                request.setStatus(MatchRequestStatus.EXPIRED);
+                matchRequestRepository.save(request);
+                throw new NotEnoughMatchQuota();
+            }
+        }
+
         SquadSnapshot player1Squad = squadSnapshotFactory.forUser(request.getSender());
         SquadSnapshot player2Squad = squadSnapshotFactory.forUser(request.getReceiver());
 
@@ -176,20 +189,11 @@ public class MatchRequestService {
         }).toList();
         matchRepository.save(match);
         eventRepository.saveAll(events);
+        userRepository.saveAll(users);
 
         request.setMatch(match);
         request.setStatus(MatchRequestStatus.ACCEPTED);
         request.setRespondedAt(now);
-
-        List<User> users = userRepository.lockAllByIdOrderById(
-                List.of(request.getSender().getId(), request.getReceiver().getId()));
-        for (User u : users) {
-            if (u.getRemMatchesCount() > 1)
-                u.setRemMatchesCount(u.getRemMatchesCount()-1);
-            else
-                throw new NotEnoughMatchQuota();
-        }
-        userRepository.saveAll(users);
 
         return MatchDTO.fromEntity(match, now, events);
     }
