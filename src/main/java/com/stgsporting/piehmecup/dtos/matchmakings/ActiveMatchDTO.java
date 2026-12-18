@@ -1,5 +1,6 @@
 package com.stgsporting.piehmecup.dtos.matchmakings;
 
+import com.stgsporting.piehmecup.config.MatchmakingConfig;
 import com.stgsporting.piehmecup.entities.Match;
 import lombok.Getter;
 import lombok.Setter;
@@ -17,6 +18,7 @@ public class ActiveMatchDTO {
     private Instant createdAt;
     private Instant startsAt;
     private Integer durationSeconds;
+    private Integer maxGameMinute;
 
     public static ActiveMatchDTO fromEntity(Match match, Instant now) {
         ActiveMatchDTO dto = new ActiveMatchDTO();
@@ -25,6 +27,7 @@ public class ActiveMatchDTO {
         dto.setCreatedAt(match.getCreatedAt());
         dto.setStartsAt(match.getStartsAt());
         dto.setDurationSeconds(match.getDurationSeconds());
+        dto.setMaxGameMinute(MatchmakingConfig.MATCH_MAX_GAME_MINUTE);
         return dto;
     }
 }
