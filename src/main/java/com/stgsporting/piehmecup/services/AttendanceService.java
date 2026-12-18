@@ -23,8 +23,9 @@ import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class AttendanceService {
@@ -51,17 +52,24 @@ public class AttendanceService {
         Price price = priceService.getPrice(liturgyName, user.getSchoolYear().getLevel());
         validateAttendance(price, date, user);
 
-        // Remove this spagetti on finishing this season
-        validateSpagetti(user, liturgyName);
+        validateSchoolYearExceptions(user, liturgyName);
         //validateOdas(liturgyName, date);
 
         saveAttendance(liturgyName, date, user, false);
     }
 
-    private void validateSpagetti(User user, String liturgyName) {
-        if (user.getSchoolYear().getId() != 2
-                && Objects.equals(liturgyName, "Osret El-Alhan (for j2 only)")) {
-            throw new InvalidAttendanceException("Not valid to your school year");
+    private static final Pattern schoolYearPattern = Pattern.compile("for j(\\d+) only", Pattern.CASE_INSENSITIVE);
+
+    private void validateSchoolYearExceptions(User user, String liturgyName) {
+        Matcher matcher = schoolYearPattern.matcher(liturgyName);
+
+        if (matcher.find()) {
+            String x = matcher.group(1);
+            int xInt = Integer.parseInt(x);
+
+            if (user.getSchoolYear().getId() != xInt) {
+                throw new InvalidAttendanceException("Not valid to your school year");
+            }
         }
     }
 
@@ -171,8 +179,7 @@ public class AttendanceService {
             try {
                 validateAttendance(price, attendanceDTO.getDate(), user);
                 
-                // Remove this spagetti on finishing this season
-                validateSpagetti(user, attendanceDTO.getLiturgyName());
+                validateSchoolYearExceptions(user, attendanceDTO.getLiturgyName());
                 
                 saveAttendance(attendanceDTO.getLiturgyName(),
                             attendanceDTO.getDate(), user, true);
