@@ -18,16 +18,27 @@ import static com.stgsporting.piehmecup.engine.EngineTuning.*;
 
 /**
  * Minute-by-minute simulation. All randomness comes from a single {@link Random} created
- * from the seed, so the same squads and seed always give the same match.
+ * from the seed, so the same squads, seed and length always give the same match.
+ *
+ * Every match has the same frame: KICK_OFF (minute 0), HALF_TIME and SECOND_HALF_START (half minute),
+ * FULL_TIME (last minute). These have side = null; HALF_TIME and FULL_TIME carry the score.
  *
  * Event conventions (side = which team the event is for):
- *   GOAL, SHOT_BLOCKED, SHOT_OFF_TARGET  attacking team, playerId = shooter
- *   SAVE                                 defending team,  playerId = goalkeeper, data.shooterId
- *   PENALTY_SCORED/SAVED/MISSED          attacking team,  playerId = taker, data.goalkeeperId
- *   YELLOW_CARD, SECOND_YELLOW_CARD, RED_CARD   the carded player's team
+ *   GOAL, SHOT_BLOCKED, SHOT_OFF_TARGET, WOODWORK_HIT, GOAL_DISALLOWED, VAR_GOAL_*   attacking team, playerId = shooter
+ *   OWN_GOAL                       the team of the player who scored it (the goal counts for the other team)
+ *   SAVE                           defending team, playerId = goalkeeper, data.shooterId
+ *   GOAL_KICK                      defending team, playerId = goalkeeper
+ *   PENALTY_SCORED/SAVED/MISSED    attacking team, playerId = taker, data.goalkeeperId
+ *   FOUL                           the team that committed it, playerId = offender, data.fouledPlayerId
+ *   FREE_KICK, CORNER_KICK, THROW_IN, OFFSIDE   the team taking the kick / caught offside
+ *   YELLOW_CARD, SECOND_YELLOW_CARD, RED_CARD, INJURY   the player's own team
+ *   VAR_REVIEW                     the team the review is about (data.subject: GOAL, PENALTY or CARD).
+ *                                  A review comes BEFORE its decision, so the score never goes down.
  */
 @Component
 public class DefaultMatchSimulator implements MatchSimulator {
+
+    private static final String[] VAR_REASONS = {"OFFSIDE", "FOUL", "HANDBALL"};
 
     @Override
     public String version() {
@@ -35,10 +46,14 @@ public class DefaultMatchSimulator implements MatchSimulator {
     }
 
     @Override
-    public SimulationResult simulate(SquadSnapshot player1Squad, SquadSnapshot player2Squad, long seed) {
+    public SimulationResult simulate(SquadSnapshot player1Squad, SquadSnapshot player2Squad,
+                                     long seed, int maxGameMinute) {
+        if (maxGameMinute < MIN_MAX_GAME_MINUTE || maxGameMinute > MAX_MAX_GAME_MINUTE)
+            throw new IllegalArgumentException("maxGameMinute must be between " + MIN_MAX_GAME_MINUTE
+                    + " and " + MAX_MAX_GAME_MINUTE);
         List<Member> members1 = toMembers(player1Squad, "Player 1");
         List<Member> members2 = toMembers(player2Squad, "Player 2");
-        return new Run(new Random(seed), members1, members2).play();
+        return new Run(new Random(seed), maxGameMinute, members1, members2).play();
     }
 
     // ---------------------------------------------------------------- validation
@@ -77,6 +92,22 @@ public class DefaultMatchSimulator implements MatchSimulator {
         return logistic(logit(base) + ratingDiff / scale);
     }
 
+    /** Weight by role only (goalkeepers get 0). */
+    private static ToDoubleFunction<Member> byRole(double defender, double midfielder, double attacker) {
+        return m -> switch (m.role()) {
+            case DEFENDER -> defender;
+            case MIDFIELDER -> midfielder;
+            case ATTACKER -> attacker;
+            case GOALKEEPER -> 0.0;
+        };
+    }
+
+    /** Weight by role, boosted for better-rated players. */
+    private static ToDoubleFunction<Member> byRoleAndRating(double defender, double midfielder, double attacker) {
+        ToDoubleFunction<Member> role = byRole(defender, midfielder, attacker);
+        return m -> role.applyAsDouble(m) * Math.exp((m.rating() - REFERENCE_RATING) / SHOOTER_RATING_SCALE);
+    }
+
     // ---------------------------------------------------------------- state
 
     private record Member(PlayerSnapshot player, Role role) {
@@ -103,7 +134,7 @@ public class DefaultMatchSimulator implements MatchSimulator {
             recompute();
         }
 
-        /** Match form minus the penalty for every player short of a full squad (sent-off players count). */
+        /** Match form minus the penalty for every player short of a full squad (players who left count). */
         double adjustment() {
             int missing = Math.max(0, FULL_SQUAD_SIZE - active.size());
             return form - MISSING_PLAYER_PENALTY * missing;
@@ -145,20 +176,30 @@ public class DefaultMatchSimulator implements MatchSimulator {
                 if (m.role() != Role.GOALKEEPER) list.add(m);
             return list;
         }
+
+        /** Outfield players, or everyone when only goalkeepers are left. */
+        List<Member> outfieldOrAll() {
+            List<Member> list = outfield();
+            return list.isEmpty() ? new ArrayList<>(active) : list;
+        }
     }
 
     // ---------------------------------------------------------------- one match
 
     private static final class Run {
         private final Random rng;
+        private final int maxMinute;
+        private final int halfMinute;
         private final Team team1;
         private final Team team2;
         private final List<SimulatedEvent> events = new ArrayList<>();
         private int goals1;
         private int goals2;
 
-        Run(Random rng, List<Member> members1, List<Member> members2) {
+        Run(Random rng, int maxMinute, List<Member> members1, List<Member> members2) {
             this.rng = rng;
+            this.maxMinute = maxMinute;
+            this.halfMinute = maxMinute / 2;
             // Fixed draw order (team 1 then team 2) keeps the stream reproducible.
             double form1 = drawForm();
             double form2 = drawForm();
@@ -172,13 +213,28 @@ public class DefaultMatchSimulator implements MatchSimulator {
         }
 
         SimulationResult play() {
-            for (int minute = 1; minute <= MATCH_MINUTES; minute++) {
-                discipline(minute, team1);
-                discipline(minute, team2);
-                if (rng.nextDouble() < CHANCE_PROB_PER_MINUTE)
-                    chance(minute);
-            }
-            return new SimulationResult(goals1, goals2, events);
+            add(0, MatchEventType.KICK_OFF, null, null, null);
+            for (int minute = 1; minute <= halfMinute; minute++)
+                playMinute(minute);
+            add(halfMinute, MatchEventType.HALF_TIME, null, null, scoreData());
+            add(halfMinute, MatchEventType.SECOND_HALF_START, null, null, null);
+            for (int minute = halfMinute + 1; minute <= maxMinute; minute++)
+                playMinute(minute);
+            add(maxMinute, MatchEventType.FULL_TIME, null, null, scoreData());
+            return new SimulationResult(goals1, goals2, maxMinute, events);
+        }
+
+        private void playMinute(int minute) {
+            foulPhase(minute, team1);
+            foulPhase(minute, team2);
+            offside(minute, team1);
+            offside(minute, team2);
+            throwIn(minute, team1);
+            throwIn(minute, team2);
+            injury(minute, team1);
+            injury(minute, team2);
+            if (rng.nextDouble() < CHANCE_PROB_PER_MINUTE)
+                chance(minute);
         }
 
         private Team other(Team t) {
@@ -196,39 +252,110 @@ public class DefaultMatchSimulator implements MatchSimulator {
                 penalty(minute, attacker, defender);
                 return;
             }
+            shot(minute, attacker, defender, pickShooter(attacker), true);
+        }
 
-            Member shooter = pickShooter(attacker);
+        /** Resolves one shot: blocked, off target (maybe the woodwork) or on target (goal or save). */
+        private void shot(int minute, Team attacker, Team defender, Member shooter, boolean allowCorner) {
             double shooterRating = shooter.rating() + attacker.adjustment();
 
             if (rng.nextDouble() < adjust(P_BLOCKED, defender.defence - attacker.attack, BLOCK_SCALE)) {
                 add(minute, MatchEventType.SHOT_BLOCKED, attacker, shooter.id(), null);
+                if (allowCorner && rng.nextDouble() < P_CORNER_AFTER_BLOCK)
+                    corner(minute, attacker, defender);
                 return;
             }
             if (rng.nextDouble() < adjust(P_OFF_TARGET, REFERENCE_RATING - shooterRating, OFF_TARGET_SCALE)) {
-                add(minute, MatchEventType.SHOT_OFF_TARGET, attacker, shooter.id(), null);
+                if (rng.nextDouble() < P_WOODWORK_GIVEN_OFF_TARGET) {
+                    add(minute, MatchEventType.WOODWORK_HIT, attacker, shooter.id(), null);
+                } else {
+                    add(minute, MatchEventType.SHOT_OFF_TARGET, attacker, shooter.id(), null);
+                    if (rng.nextDouble() < P_GOAL_KICK_AFTER_OFF_TARGET)
+                        goalKick(minute, defender);
+                }
                 return;
             }
             if (rng.nextDouble() < adjust(P_GOAL_ON_TARGET, shooterRating - defender.keeper, GOAL_SCALE)) {
-                goal(minute, attacker, shooter);
+                goalAttempt(minute, attacker, defender, shooter);
             } else {
                 Member keeper = defender.goalkeeper();
                 Map<String, Object> data = new LinkedHashMap<>();
                 data.put(EventDataKeys.SHOOTER_ID, shooter.id());
                 add(minute, MatchEventType.SAVE, defender, keeper == null ? null : keeper.id(), data);
+                if (allowCorner && rng.nextDouble() < P_CORNER_AFTER_SAVE)
+                    corner(minute, attacker, defender);
             }
         }
 
-        private void goal(int minute, Team scorerTeam, Member scorer) {
-            countGoal(scorerTeam);
+        /** The ball beat the goalkeeper: it may still be chalked off, checked by VAR, or turn into an own goal. */
+        private void goalAttempt(int minute, Team attacker, Team defender, Member shooter) {
+            double roll = rng.nextDouble();
+            if (roll < P_OFFSIDE_DISALLOWED) {
+                add(minute, MatchEventType.GOAL_DISALLOWED, attacker, shooter.id(), data(EventDataKeys.REASON, "OFFSIDE"));
+                if (rng.nextDouble() < P_VAR_OVERTURN_OFFSIDE) {
+                    add(minute, MatchEventType.VAR_REVIEW, attacker, shooter.id(), data(EventDataKeys.SUBJECT, "GOAL"));
+                    add(minute, MatchEventType.VAR_GOAL_AWARDED, attacker, shooter.id(), null);
+                    scoreGoal(minute, attacker, defender, shooter, true);
+                }
+                return;
+            }
+            if (roll < P_OFFSIDE_DISALLOWED + P_VAR_GOAL_CHECK) {
+                add(minute, MatchEventType.VAR_REVIEW, attacker, shooter.id(), data(EventDataKeys.SUBJECT, "GOAL"));
+                if (rng.nextDouble() < P_VAR_GOAL_DISALLOWED) {
+                    String reason = VAR_REASONS[rng.nextInt(VAR_REASONS.length)];
+                    add(minute, MatchEventType.VAR_GOAL_DISALLOWED, attacker, shooter.id(), data(EventDataKeys.REASON, reason));
+                    return;
+                }
+                scoreGoal(minute, attacker, defender, shooter, true);
+                return;
+            }
+            scoreGoal(minute, attacker, defender, shooter, false);
+        }
+
+        private void scoreGoal(int minute, Team attacker, Team defender, Member shooter, boolean varChecked) {
+            if (rng.nextDouble() < P_OWN_GOAL) {
+                Member unlucky = weightedPick(defender.outfield(), byRole(4.0, 1.5, 0.3));
+                if (unlucky != null) {
+                    countGoal(attacker);
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put(EventDataKeys.SHOOTER_ID, shooter.id());
+                    data.put(EventDataKeys.SCORE, scoreMap());
+                    add(minute, MatchEventType.OWN_GOAL, defender, unlucky.id(), data);
+                    return;
+                }
+            }
+            countGoal(attacker);
             Map<String, Object> data = new LinkedHashMap<>();
-            Member assist = rng.nextDouble() < ASSIST_PROB ? pickAssist(scorerTeam, scorer) : null;
+            Member assist = rng.nextDouble() < ASSIST_PROB ? pickAssist(attacker, shooter) : null;
             if (assist != null)
                 data.put(EventDataKeys.ASSIST_PLAYER_ID, assist.id());
+            if (varChecked)
+                data.put(EventDataKeys.VAR_CHECKED, true);
             data.put(EventDataKeys.SCORE, scoreMap());
-            add(minute, MatchEventType.GOAL, scorerTeam, scorer.id(), data);
+            add(minute, MatchEventType.GOAL, attacker, shooter.id(), data);
         }
 
         private void penalty(int minute, Team attacker, Team defender) {
+            // The foul that gives the penalty, and what the referee does about it.
+            Member offender = weightedPick(defender.outfieldOrAll(), byRole(4.0, 2.0, 0.5));
+            Member victim = weightedPick(attacker.outfield(), byRole(1.0, 2.0, 3.0));
+            Map<String, Object> foulData = new LinkedHashMap<>();
+            if (victim != null)
+                foulData.put(EventDataKeys.FOULED_PLAYER_ID, victim.id());
+            foulData.put(EventDataKeys.IN_BOX, true);
+            add(minute, MatchEventType.FOUL, defender, offender.id(), foulData);
+            card(minute, defender, offender, P_YELLOW_BOX_FOUL, P_RED_BOX_FOUL);
+
+            if (rng.nextDouble() < P_VAR_PENALTY_CHECK) {
+                add(minute, MatchEventType.VAR_REVIEW, attacker, victim == null ? null : victim.id(),
+                        data(EventDataKeys.SUBJECT, "PENALTY"));
+                if (rng.nextDouble() < P_VAR_PENALTY_CANCELLED) {
+                    add(minute, MatchEventType.VAR_PENALTY_CANCELLED, attacker, null, null);
+                    return;
+                }
+                add(minute, MatchEventType.VAR_PENALTY_AWARDED, attacker, null, null);
+            }
+
             Member taker = bestOutfielder(attacker);
             double takerRating = taker.rating() + attacker.adjustment();
             Member keeper = defender.goalkeeper();
@@ -248,8 +375,8 @@ public class DefaultMatchSimulator implements MatchSimulator {
             }
         }
 
-        private void countGoal(Team team) {
-            if (team == team1) goals1++;
+        private void countGoal(Team scoringTeam) {
+            if (scoringTeam == team1) goals1++;
             else goals2++;
         }
 
@@ -260,32 +387,101 @@ public class DefaultMatchSimulator implements MatchSimulator {
             return score;
         }
 
-        // ------------------------------------------------------------ discipline
+        private Map<String, Object> scoreData() {
+            return data(EventDataKeys.SCORE, scoreMap());
+        }
 
-        private void discipline(int minute, Team team) {
+        // ------------------------------------------------------------ set pieces and flow of play
+
+        private void corner(int minute, Team attacker, Team defender) {
+            Member taker = weightedPick(attacker.outfieldOrAll(), byRoleAndRating(1.0, 3.0, 1.5));
+            add(minute, MatchEventType.CORNER_KICK, attacker, taker.id(), null);
+            if (rng.nextDouble() < P_CORNER_SHOT)
+                shot(minute, attacker, defender, pickShooter(attacker), false);
+        }
+
+        private void goalKick(int minute, Team defender) {
+            Member keeper = defender.goalkeeper();
+            add(minute, MatchEventType.GOAL_KICK, defender, keeper == null ? null : keeper.id(), null);
+        }
+
+        private void freeKick(int minute, Team attacker) {
+            Member taker = weightedPick(attacker.outfieldOrAll(), byRoleAndRating(0.8, 3.0, 2.5));
+            add(minute, MatchEventType.FREE_KICK, attacker, taker.id(), null);
+            if (rng.nextDouble() < P_FREE_KICK_SHOT)
+                shot(minute, attacker, other(attacker), taker, true);
+        }
+
+        private void offside(int minute, Team team) {
+            if (rng.nextDouble() >= P_OFFSIDE_PER_TEAM_MINUTE) return;
+            Member player = weightedPick(team.outfield(), byRole(0.1, 1.0, 6.0));
+            if (player != null)
+                add(minute, MatchEventType.OFFSIDE, team, player.id(), null);
+        }
+
+        private void throwIn(int minute, Team team) {
+            if (rng.nextDouble() >= P_THROW_IN_PER_TEAM_MINUTE) return;
+            Member player = weightedPick(team.outfield(), byRole(3.0, 2.0, 1.0));
+            if (player != null)
+                add(minute, MatchEventType.THROW_IN, team, player.id(), null);
+        }
+
+        // ------------------------------------------------------------ fouls, cards, injuries
+
+        private void foulPhase(int minute, Team committing) {
+            if (rng.nextDouble() >= P_FOUL_PER_TEAM_MINUTE) return;
+            Member offender = weightedPick(committing.outfield(), byRole(3.0, 2.0, 1.0));
+            if (offender == null) return;
+            Team fouled = other(committing);
+            Member victim = weightedPick(fouled.outfield(), byRole(1.0, 2.0, 3.0));
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            if (victim != null)
+                data.put(EventDataKeys.FOULED_PLAYER_ID, victim.id());
+            add(minute, MatchEventType.FOUL, committing, offender.id(), data);
+
+            card(minute, committing, offender, P_YELLOW_GIVEN_FOUL, P_RED_GIVEN_FOUL);
+            if (rng.nextDouble() < P_FREE_KICK_AFTER_FOUL)
+                freeKick(minute, fouled);
+        }
+
+        /** Decides whether a foul is punished: nothing, a yellow, a second yellow, or a straight red. */
+        private void card(int minute, Team team, Member player, double pYellow, double pRed) {
             double roll = rng.nextDouble();
-            if (roll >= RED_PROB + YELLOW_PROB) return;
+            if (roll >= pRed + pYellow) return;
+            if (player.role() == Role.GOALKEEPER) return;            // goalkeepers are not carded here
             if (team.active.size() <= MIN_ACTIVE_PLAYERS) return;
 
-            Member victim = weightedPick(team.outfield(), m -> switch (m.role()) {
-                case DEFENDER -> 3.0;
-                case MIDFIELDER -> 2.0;
-                default -> 1.0;
-            });
-            if (victim == null) return;
-
-            if (roll < RED_PROB) {
-                add(minute, MatchEventType.RED_CARD, team, victim.id(), null);
-                sendOff(team, victim);
-            } else if (team.yellowCarded.add(victim.id())) {
-                add(minute, MatchEventType.YELLOW_CARD, team, victim.id(), null);
+            if (roll < pRed) {
+                add(minute, MatchEventType.RED_CARD, team, player.id(), null);
+                remove(team, player);
+            } else if (team.yellowCarded.contains(player.id())) {
+                add(minute, MatchEventType.SECOND_YELLOW_CARD, team, player.id(), null);
+                remove(team, player);
+            } else if (rng.nextDouble() < P_VAR_CARD_UPGRADE) {
+                add(minute, MatchEventType.VAR_REVIEW, team, player.id(), data(EventDataKeys.SUBJECT, "CARD"));
+                Map<String, Object> upgrade = new LinkedHashMap<>();
+                upgrade.put(EventDataKeys.FROM, "YELLOW");
+                upgrade.put(EventDataKeys.TO, "RED");
+                add(minute, MatchEventType.VAR_CARD_UPGRADED, team, player.id(), upgrade);
+                add(minute, MatchEventType.RED_CARD, team, player.id(), null);
+                remove(team, player);
             } else {
-                add(minute, MatchEventType.SECOND_YELLOW_CARD, team, victim.id(), null);
-                sendOff(team, victim);
+                team.yellowCarded.add(player.id());
+                add(minute, MatchEventType.YELLOW_CARD, team, player.id(), null);
             }
         }
 
-        private void sendOff(Team team, Member player) {
+        private void injury(int minute, Team team) {
+            if (rng.nextDouble() >= P_INJURY_PER_TEAM_MINUTE) return;
+            if (team.active.size() <= MIN_ACTIVE_PLAYERS) return;
+            Member player = weightedPick(team.outfield(), byRole(1.0, 1.0, 1.0));
+            if (player == null) return;
+            add(minute, MatchEventType.INJURY, team, player.id(), data(EventDataKeys.LEAVES_PITCH, true));
+            remove(team, player);
+        }
+
+        private void remove(Team team, Member player) {
             team.active.remove(player);
             team.recompute();
         }
@@ -293,32 +489,18 @@ public class DefaultMatchSimulator implements MatchSimulator {
         // ------------------------------------------------------------ player selection
 
         private Member pickShooter(Team team) {
-            List<Member> pool = team.outfield();
-            if (pool.isEmpty()) pool = team.active;
-            return weightedPick(pool, m -> {
-                double roleWeight = switch (m.role()) {
-                    case ATTACKER -> 6.0;
-                    case MIDFIELDER -> 2.5;
-                    case DEFENDER -> 0.7;
-                    case GOALKEEPER -> 0.0;
-                };
-                return roleWeight * Math.exp((m.rating() - REFERENCE_RATING) / SHOOTER_RATING_SCALE);
-            });
+            return weightedPick(team.outfieldOrAll(), byRoleAndRating(0.7, 2.5, 6.0));
         }
 
         private Member pickAssist(Team team, Member scorer) {
             List<Member> pool = new ArrayList<>();
             for (Member m : team.outfield())
                 if (!m.id().equals(scorer.id())) pool.add(m);
-            return weightedPick(pool, m -> {
-                double roleWeight = m.role() == Role.DEFENDER ? 1.0 : 3.0;
-                return roleWeight * Math.exp((m.rating() - REFERENCE_RATING) / SHOOTER_RATING_SCALE);
-            });
+            return weightedPick(pool, byRoleAndRating(1.0, 3.0, 3.0));
         }
 
         private Member bestOutfielder(Team team) {
-            List<Member> pool = team.outfield();
-            if (pool.isEmpty()) pool = team.active;
+            List<Member> pool = team.outfieldOrAll();
             Member best = pool.get(0);
             for (Member m : pool)
                 if (m.rating() > best.rating()) best = m;
@@ -345,8 +527,15 @@ public class DefaultMatchSimulator implements MatchSimulator {
 
         // ------------------------------------------------------------ output
 
+        private static Map<String, Object> data(String key, Object value) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put(key, value);
+            return map;
+        }
+
+        /** A null team means a lifecycle event that belongs to neither side. */
         private void add(int minute, MatchEventType type, Team team, Long playerId, Map<String, Object> data) {
-            events.add(new SimulatedEvent(events.size() + 1, minute, type, team.side, playerId, data));
+            events.add(new SimulatedEvent(events.size() + 1, minute, type, team == null ? null : team.side, playerId, data));
         }
     }
 }

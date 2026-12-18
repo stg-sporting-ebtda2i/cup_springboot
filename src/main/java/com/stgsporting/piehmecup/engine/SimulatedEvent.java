@@ -11,9 +11,9 @@ import java.util.Map;
  *
  * @param sequence 1-based position of the event in the match (1, 2, 3, ...), unique and gap-free;
  *                 store it as MatchEvent.sequence
- * @param minute   game minute, 1..90
+ * @param minute   game minute, 0..maxGameMinute (0 is the kick-off)
  * @param type     event type
- * @param side     which player's team the event is for (see the table in the engine docs)
+ * @param side     which player's team the event is for; null for lifecycle events (they belong to neither team)
  * @param playerId the player involved, or null when there is none
  * @param data     extra details (possibly empty, never null)
  */
