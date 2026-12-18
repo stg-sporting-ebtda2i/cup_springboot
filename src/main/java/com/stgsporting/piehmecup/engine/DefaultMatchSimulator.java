@@ -213,7 +213,7 @@ public class DefaultMatchSimulator implements MatchSimulator {
         }
 
         SimulationResult play() {
-            add(1, MatchEventType.KICK_OFF, null, null, null);
+            add(0, MatchEventType.KICK_OFF, null, null, null);
             for (int minute = 2; minute <= halfMinute; minute++)
                 playMinute(minute);
             add(halfMinute, MatchEventType.HALF_TIME, null, null, scoreData());
