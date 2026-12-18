@@ -64,10 +64,9 @@ public class AttendanceService {
         Matcher matcher = schoolYearPattern.matcher(liturgyName);
 
         if (matcher.find()) {
-            String x = matcher.group(1);
-            int xInt = Integer.parseInt(x);
+            String schoolYear = matcher.group(1);
 
-            if (user.getSchoolYear().getId() != xInt) {
+            if (user.getSchoolYear().getName().toLowerCase().contains(schoolYear)) {
                 throw new InvalidAttendanceException("Not valid to your school year");
             }
         }
