@@ -213,11 +213,11 @@ public class DefaultMatchSimulator implements MatchSimulator {
         }
 
         SimulationResult play() {
-            add(0, MatchEventType.KICK_OFF, null, null, null);
-            for (int minute = 1; minute <= halfMinute; minute++)
+            add(1, MatchEventType.KICK_OFF, null, null, null);
+            for (int minute = 2; minute <= halfMinute; minute++)
                 playMinute(minute);
             add(halfMinute, MatchEventType.HALF_TIME, null, null, scoreData());
-            add(halfMinute, MatchEventType.SECOND_HALF_START, null, null, null);
+//            add(halfMinute, MatchEventType.SECOND_HALF_START, null, null, null);
             for (int minute = halfMinute + 1; minute <= maxMinute; minute++)
                 playMinute(minute);
             add(maxMinute, MatchEventType.FULL_TIME, null, null, scoreData());
