@@ -66,7 +66,9 @@ public class AttendanceService {
         if (matcher.find()) {
             String schoolYear = matcher.group(1);
 
-            if (user.getSchoolYear().getName().toLowerCase().contains(schoolYear)) {
+            String schoolYearName = user.getSchoolYear().getName().toLowerCase();
+
+            if (!schoolYearName.matches(".*\\bjunior\\s+" + schoolYear + "\\b.*")) {
                 throw new InvalidAttendanceException("Not valid to your school year");
             }
         }
