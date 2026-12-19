@@ -6,6 +6,7 @@ import com.stgsporting.piehmecup.snapshots.SquadSnapshot;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,8 +21,10 @@ import static com.stgsporting.piehmecup.engine.EngineTuning.*;
  * Minute-by-minute simulation. All randomness comes from a single {@link Random} created
  * from the seed, so the same squads, seed and length always give the same match.
  *
- * Every match has the same frame: KICK_OFF (minute 0), HALF_TIME and SECOND_HALF_START (half minute),
- * FULL_TIME (last minute). These have side = null; HALF_TIME and FULL_TIME carry the score.
+ * Every match has the same frame: KICK_OFF (minute 0), HALF_TIME (half minute), FULL_TIME (last minute).
+ * These have side = null; HALF_TIME and FULL_TIME carry the score. The events between them are placed
+ * by EventScheduler: spread over each half, at most one per game minute, with the real time after
+ * each event that EventPacing asks for.
  *
  * Event conventions (side = which team the event is for):
  *   GOAL, SHOT_BLOCKED, SHOT_OFF_TARGET, WOODWORK_HIT, GOAL_DISALLOWED, VAR_GOAL_*   attacking team, playerId = shooter
@@ -39,6 +42,7 @@ import static com.stgsporting.piehmecup.engine.EngineTuning.*;
 public class DefaultMatchSimulator implements MatchSimulator {
 
     private static final String[] VAR_REASONS = {"OFFSIDE", "FOUL", "HANDBALL"};
+    private static final long SCHEDULING_SALT = 0x5DEECE66DL;
 
     @Override
     public String version() {
@@ -47,13 +51,13 @@ public class DefaultMatchSimulator implements MatchSimulator {
 
     @Override
     public SimulationResult simulate(SquadSnapshot player1Squad, SquadSnapshot player2Squad,
-                                     long seed, int maxGameMinute) {
-        if (maxGameMinute < MIN_MAX_GAME_MINUTE || maxGameMinute > MAX_MAX_GAME_MINUTE)
-            throw new IllegalArgumentException("maxGameMinute must be between " + MIN_MAX_GAME_MINUTE
-                    + " and " + MAX_MAX_GAME_MINUTE);
+                                     long seed, MatchTiming timing) {
+        if (timing == null)
+            throw new IllegalArgumentException("Match timing is missing");
         List<Member> members1 = toMembers(player1Squad, "Player 1");
         List<Member> members2 = toMembers(player2Squad, "Player 2");
-        return new Run(new Random(seed), maxGameMinute, members1, members2).play();
+        // Scheduling has its own random stream, so it can never change what happens in the match.
+        return new Run(new Random(seed), new Random(seed ^ SCHEDULING_SALT), timing, members1, members2).play();
     }
 
     // ---------------------------------------------------------------- validation
@@ -124,6 +128,7 @@ public class DefaultMatchSimulator implements MatchSimulator {
         final Side side;
         final List<Member> active;
         final Set<Long> yellowCarded = new HashSet<>();
+        final Map<Long, EventScheduler.Draft> yellowDrafts = new HashMap<>();
         final double form;
         double keeper, defence, midfield, attack;
 
@@ -188,18 +193,24 @@ public class DefaultMatchSimulator implements MatchSimulator {
 
     private static final class Run {
         private final Random rng;
+        private final Random schedulingRng;
+        private final MatchTiming timing;
         private final int maxMinute;
         private final int halfMinute;
         private final Team team1;
         private final Team team2;
-        private final List<SimulatedEvent> events = new ArrayList<>();
+        private final List<EventScheduler.Draft> firstHalf = new ArrayList<>();
+        private final List<EventScheduler.Draft> secondHalf = new ArrayList<>();
+        private List<EventScheduler.Draft> current = firstHalf;
         private int goals1;
         private int goals2;
 
-        Run(Random rng, int maxMinute, List<Member> members1, List<Member> members2) {
+        Run(Random rng, Random schedulingRng, MatchTiming timing, List<Member> members1, List<Member> members2) {
             this.rng = rng;
-            this.maxMinute = maxMinute;
-            this.halfMinute = maxMinute / 2;
+            this.schedulingRng = schedulingRng;
+            this.timing = timing;
+            this.maxMinute = timing.maxGameMinute();
+            this.halfMinute = timing.halfMinute();
             // Fixed draw order (team 1 then team 2) keeps the stream reproducible.
             double form1 = drawForm();
             double form2 = drawForm();
@@ -213,15 +224,44 @@ public class DefaultMatchSimulator implements MatchSimulator {
         }
 
         SimulationResult play() {
-            add(0, MatchEventType.KICK_OFF, null, null, null);
-            for (int minute = 2; minute <= halfMinute; minute++)
+            // 1. Play the match out. Minutes here are only the simulation's own clock.
+            current = firstHalf;
+            for (int minute = 1; minute <= halfMinute; minute++)
                 playMinute(minute);
-            add(halfMinute, MatchEventType.HALF_TIME, null, null, scoreData());
-//            add(halfMinute, MatchEventType.SECOND_HALF_START, null, null, null);
+            Map<String, Object> halfTimeData = scoreData();
+            current = secondHalf;
             for (int minute = halfMinute + 1; minute <= maxMinute; minute++)
                 playMinute(minute);
-            add(maxMinute, MatchEventType.FULL_TIME, null, null, scoreData());
+            Map<String, Object> fullTimeData = scoreData();
+
+            // 2. Put the events on the timeline: spread out, with enough real time after each one.
+            double spm = timing.secondsPerMinute();
+            int afterKickOff = EventPacing.gapMinutes(MatchEventType.KICK_OFF, spm);
+            int afterHalfTime = EventPacing.gapMinutes(MatchEventType.HALF_TIME, spm);
+            List<EventScheduler.Placed> first = EventScheduler.place(
+                    firstHalf, afterKickOff, halfMinute, 1, halfMinute, spm, schedulingRng);
+            List<EventScheduler.Placed> second = EventScheduler.place(
+                    secondHalf, halfMinute + afterHalfTime, maxMinute, halfMinute + 1, maxMinute, spm, schedulingRng);
+
+            // 3. Number them. There is no SECOND_HALF_START: HALF_TIME alone marks the break.
+            List<SimulatedEvent> events = new ArrayList<>();
+            events.add(numbered(events, 0, MatchEventType.KICK_OFF, null, null));
+            for (EventScheduler.Placed p : first) events.add(numbered(events, p));
+            events.add(numbered(events, halfMinute, MatchEventType.HALF_TIME, null, halfTimeData));
+            for (EventScheduler.Placed p : second) events.add(numbered(events, p));
+            events.add(numbered(events, maxMinute, MatchEventType.FULL_TIME, null, fullTimeData));
             return new SimulationResult(goals1, goals2, maxMinute, events);
+        }
+
+        private static SimulatedEvent numbered(List<SimulatedEvent> soFar, EventScheduler.Placed p) {
+            EventScheduler.Draft d = p.draft();
+            return new SimulatedEvent(soFar.size() + 1, p.minute(), d.type(), d.side(), d.playerId(), d.data());
+        }
+
+        /** Lifecycle events belong to neither team. */
+        private static SimulatedEvent numbered(List<SimulatedEvent> soFar, int minute, MatchEventType type,
+                                               Long playerId, Map<String, Object> data) {
+            return new SimulatedEvent(soFar.size() + 1, minute, type, null, playerId, data);
         }
 
         private void playMinute(int minute) {
@@ -248,7 +288,7 @@ public class DefaultMatchSimulator implements MatchSimulator {
             Team attacker = rng.nextDouble() < logistic(edge / BUILD_UP_SCALE) ? team1 : team2;
             Team defender = other(attacker);
 
-            if (rng.nextDouble() < PENALTY_PROB_PER_CHANCE) {
+            if (rng.nextDouble() < special(PENALTY_PROB_PER_CHANCE)) {
                 penalty(minute, attacker, defender);
                 return;
             }
@@ -290,7 +330,7 @@ public class DefaultMatchSimulator implements MatchSimulator {
         /** The ball beat the goalkeeper: it may still be chalked off, checked by VAR, or turn into an own goal. */
         private void goalAttempt(int minute, Team attacker, Team defender, Member shooter) {
             double roll = rng.nextDouble();
-            if (roll < P_OFFSIDE_DISALLOWED) {
+            if (roll < special(P_OFFSIDE_DISALLOWED)) {
                 add(minute, MatchEventType.GOAL_DISALLOWED, attacker, shooter.id(), data(EventDataKeys.REASON, "OFFSIDE"));
                 if (rng.nextDouble() < P_VAR_OVERTURN_OFFSIDE) {
                     add(minute, MatchEventType.VAR_REVIEW, attacker, shooter.id(), data(EventDataKeys.SUBJECT, "GOAL"));
@@ -299,7 +339,7 @@ public class DefaultMatchSimulator implements MatchSimulator {
                 }
                 return;
             }
-            if (roll < P_OFFSIDE_DISALLOWED + P_VAR_GOAL_CHECK) {
+            if (roll < special(P_OFFSIDE_DISALLOWED) + special(P_VAR_GOAL_CHECK)) {
                 add(minute, MatchEventType.VAR_REVIEW, attacker, shooter.id(), data(EventDataKeys.SUBJECT, "GOAL"));
                 if (rng.nextDouble() < P_VAR_GOAL_DISALLOWED) {
                     String reason = VAR_REASONS[rng.nextInt(VAR_REASONS.length)];
@@ -313,7 +353,7 @@ public class DefaultMatchSimulator implements MatchSimulator {
         }
 
         private void scoreGoal(int minute, Team attacker, Team defender, Member shooter, boolean varChecked) {
-            if (rng.nextDouble() < P_OWN_GOAL) {
+            if (rng.nextDouble() < special(P_OWN_GOAL)) {
                 Member unlucky = weightedPick(defender.outfield(), byRole(4.0, 1.5, 0.3));
                 if (unlucky != null) {
                     countGoal(attacker);
@@ -344,9 +384,9 @@ public class DefaultMatchSimulator implements MatchSimulator {
                 foulData.put(EventDataKeys.FOULED_PLAYER_ID, victim.id());
             foulData.put(EventDataKeys.IN_BOX, true);
             add(minute, MatchEventType.FOUL, defender, offender.id(), foulData);
-            card(minute, defender, offender, P_YELLOW_BOX_FOUL, P_RED_BOX_FOUL);
+            card(minute, defender, offender, P_YELLOW_BOX_FOUL, special(P_RED_BOX_FOUL));
 
-            if (rng.nextDouble() < P_VAR_PENALTY_CHECK) {
+            if (rng.nextDouble() < special(P_VAR_PENALTY_CHECK)) {
                 add(minute, MatchEventType.VAR_REVIEW, attacker, victim == null ? null : victim.id(),
                         data(EventDataKeys.SUBJECT, "PENALTY"));
                 if (rng.nextDouble() < P_VAR_PENALTY_CANCELLED) {
@@ -440,7 +480,7 @@ public class DefaultMatchSimulator implements MatchSimulator {
                 data.put(EventDataKeys.FOULED_PLAYER_ID, victim.id());
             add(minute, MatchEventType.FOUL, committing, offender.id(), data);
 
-            card(minute, committing, offender, P_YELLOW_GIVEN_FOUL, P_RED_GIVEN_FOUL);
+            card(minute, committing, offender, P_YELLOW_GIVEN_FOUL, special(P_RED_GIVEN_FOUL));
             if (rng.nextDouble() < P_FREE_KICK_AFTER_FOUL)
                 freeKick(minute, fouled);
         }
@@ -456,9 +496,11 @@ public class DefaultMatchSimulator implements MatchSimulator {
                 add(minute, MatchEventType.RED_CARD, team, player.id(), null);
                 remove(team, player);
             } else if (team.yellowCarded.contains(player.id())) {
+                EventScheduler.Draft firstYellow = team.yellowDrafts.get(player.id());
+                if (firstYellow != null) firstYellow.pin();         // the second yellow needs its first
                 add(minute, MatchEventType.SECOND_YELLOW_CARD, team, player.id(), null);
                 remove(team, player);
-            } else if (rng.nextDouble() < P_VAR_CARD_UPGRADE) {
+            } else if (rng.nextDouble() < special(P_VAR_CARD_UPGRADE)) {
                 add(minute, MatchEventType.VAR_REVIEW, team, player.id(), data(EventDataKeys.SUBJECT, "CARD"));
                 Map<String, Object> upgrade = new LinkedHashMap<>();
                 upgrade.put(EventDataKeys.FROM, "YELLOW");
@@ -468,12 +510,12 @@ public class DefaultMatchSimulator implements MatchSimulator {
                 remove(team, player);
             } else {
                 team.yellowCarded.add(player.id());
-                add(minute, MatchEventType.YELLOW_CARD, team, player.id(), null);
+                team.yellowDrafts.put(player.id(), add(minute, MatchEventType.YELLOW_CARD, team, player.id(), null));
             }
         }
 
         private void injury(int minute, Team team) {
-            if (rng.nextDouble() >= P_INJURY_PER_TEAM_MINUTE) return;
+            if (rng.nextDouble() >= special(P_INJURY_PER_TEAM_MINUTE)) return;
             if (team.active.size() <= MIN_ACTIVE_PLAYERS) return;
             Member player = weightedPick(team.outfield(), byRole(1.0, 1.0, 1.0));
             if (player == null) return;
@@ -533,9 +575,11 @@ public class DefaultMatchSimulator implements MatchSimulator {
             return map;
         }
 
-        /** A null team means a lifecycle event that belongs to neither side. */
-        private void add(int minute, MatchEventType type, Team team, Long playerId, Map<String, Object> data) {
-            events.add(new SimulatedEvent(events.size() + 1, minute, type, team == null ? null : team.side, playerId, data));
+        /** Records an event of the current half. The minute is the simulation's clock; the scheduler sets the real one. */
+        private EventScheduler.Draft add(int minute, MatchEventType type, Team team, Long playerId, Map<String, Object> data) {
+            EventScheduler.Draft draft = new EventScheduler.Draft(minute, type, team.side, playerId, data);
+            current.add(draft);
+            return draft;
         }
     }
 }
