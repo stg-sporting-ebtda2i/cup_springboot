@@ -177,6 +177,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Param("matchesQuotaResetAt") Instant matchesQuotaResetAt, @Param("userId") Long userId,
     @Param("now") Instant now);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE User u SET u.lastSeen = :lastSeen WHERE u.id = :userId")
+    int updateLastSeen(@Param("userId") Long userId, @Param("lastSeen") Instant lastSeen);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id in :ids order by u.id")
     List<User> lockAllByIdOrderById(@Param("ids") Collection<Long> ids);
