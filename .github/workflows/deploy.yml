@@ -47,11 +47,15 @@ jobs:
       - name: Move files and start service
         run: |
           ssh -i ~/.ssh/deploy_key ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+            set -e
+            # always bring the service back up, even if a step below fails
+            trap 'sudo systemctl start cup' EXIT
             sudo mv ~/app.jar /var/www/cup/app.jar
             sudo mv ~/application.properties /var/www/cup/application.properties
             sudo mv ~/user_rating_view.sql /var/www/cup/user_rating_view.sql
-            sudo chown -R webapp:webapp /var/www/cup
-            sudo systemctl start cup
+            # code is owned by root and only readable by the app's own user (cup)
+            sudo chown root:cup /var/www/cup/app.jar /var/www/cup/application.properties /var/www/cup/user_rating_view.sql
+            sudo chmod 640 /var/www/cup/app.jar /var/www/cup/application.properties /var/www/cup/user_rating_view.sql
           "
 
       - name: Verify deployment
