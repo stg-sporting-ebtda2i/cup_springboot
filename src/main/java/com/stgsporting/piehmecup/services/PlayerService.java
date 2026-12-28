@@ -7,20 +7,16 @@ import com.stgsporting.piehmecup.entities.Level;
 import com.stgsporting.piehmecup.entities.OwnedPlayer;
 import com.stgsporting.piehmecup.entities.Player;
 import com.stgsporting.piehmecup.entities.Position;
-import com.stgsporting.piehmecup.enums.Positions;
 import com.stgsporting.piehmecup.exceptions.PlayerNotFoundException;
 import com.stgsporting.piehmecup.repositories.PlayerRepository;
 
 import org.jetbrains.annotations.NotNull;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class PlayerService {
@@ -122,16 +118,24 @@ public class PlayerService {
         Player player = playerRepository.findById(playerId)
                 .orElseThrow(PlayerNotFoundException::new);
 
-        Player updatedPlayer = dtoToPlayer(playerDTO);
+        player.setName(playerDTO.getName());
+        player.setPosition(positionService.getPositionByName(playerDTO.getPosition()));
+        player.setAvailable(playerDTO.getAvailable());
+        player.setPrice(playerDTO.getPrice());
+        player.setClub(playerDTO.getClub());
+        player.setLeague(playerDTO.getLeague());
+        player.setNationality(playerDTO.getNationality());
+        player.setRating(playerDTO.getRating());
 
-        if(playerDTO.getImage() != null && !player.getImgLink().equals(updatedPlayer.getImgLink()))
-            fileService.deleteFile(player.getImgLink());
-        else
-            updatedPlayer.setImgLink(player.getImgLink());
+        if (playerDTO.getImage() != null && !playerDTO.getImage().isEmpty()) {
+            String newKey = fileService.uploadFile(playerDTO.getImage(), "/players");
+            if (!newKey.equals(player.getImgLink())) {
+                fileService.deleteFile(player.getImgLink());
+                player.setImgLink(newKey);
+            }
+        }
 
-        updatedPlayer.setId(player.getId());
-        updatedPlayer.setLevel(player.getLevel());
-        playerRepository.save(updatedPlayer);
+        playerRepository.save(player);
     }
 
     public void deletePlayer(Long playerId) {
