@@ -711,4 +711,27 @@ public class InsightsService {
             return fallback;
         }
     }
+
+    public List<UserCoinsAuditDTO> getCoinsAudit(Long levelId) {
+        return insightsRepository.findCoinsAudit(levelId).stream()
+                .map(row -> new UserCoinsAuditDTO(
+                        ((Number) row[0]).longValue(),
+                        (String) row[1],
+                        ((Number) row[2]).longValue(),
+                        ((Number) row[3]).longValue(),
+                        ((Number) row[4]).longValue(),
+                        ((Number) row[5]).longValue(),
+                        ((Number) row[6]).longValue(),
+                        ((Number) row[7]).longValue(),
+                        ((Number) row[8]).longValue(),
+                        ((Number) row[9]).longValue(),
+                        ((Number) row[10]).longValue(),
+                        ((Number) row[11]).longValue(),
+                        ((Number) row[12]).longValue(),
+                        ((Number) row[13]).longValue(),
+                        ((Number) row[14]).longValue(),
+                        ((Number) row[15]).longValue()
+                ))
+                .toList();
+    }
 }

@@ -199,4 +199,111 @@ public interface InsightsRepository extends JpaRepository<Player, Long> {
             AND a.approved = true
             """)
     Long countApprovedAttendancesBySchoolYear(@Param("schoolYear") SchoolYear schoolYear);
+
+    @Query(nativeQuery = true, value = """
+            SELECT
+                u.id AS user_id,
+                u.username,
+                COALESCE(att_tbl.attendance_table_income, 0) AS attendance_table_income,
+                COALESCE(tx_inc.attendance_tx_income, 0) AS attendance_tx_income,
+                (COALESCE(att_tbl.attendance_table_income, 0) - COALESCE(tx_inc.attendance_tx_income, 0)) AS attendance_diff,
+                COALESCE(tx_inc.quiz_income, 0) AS quiz_income,
+                COALESCE(tx_inc.admin_manual_income, 0) AS admin_manual_income,
+                COALESCE(tx_inc.admin_fixes_income, 0) AS admin_fixes_income,
+                (
+                    COALESCE(tx_inc.attendance_tx_income, 0)
+                    + COALESCE(tx_inc.quiz_income, 0)
+                    + COALESCE(tx_inc.admin_manual_income, 0)
+                ) AS total_income,
+                u.coins AS current_wallet_coins,
+                COALESCE(op_val.players_value, 0) AS owned_players_value,
+                COALESCE(oi_val.icons_value, 0) AS owned_icons_value,
+                COALESCE(opos_val.positions_value, 0) AS owned_positions_value,
+                ((u.card_rating - 50) * COALESCE(rp.rating_price, 0)) AS current_rating_value,
+                (
+                    u.coins
+                    + COALESCE(op_val.players_value, 0)
+                    + COALESCE(oi_val.icons_value, 0)
+                    + COALESCE(opos_val.positions_value, 0)
+                    + ((u.card_rating - 50) * COALESCE(rp.rating_price, 0))
+                ) AS total_accounted,
+                (
+                    (
+                        COALESCE(tx_inc.attendance_tx_income, 0)
+                        + COALESCE(tx_inc.quiz_income, 0)
+                        + COALESCE(tx_inc.admin_manual_income, 0)
+                    )
+                    - (
+                        u.coins
+                        + COALESCE(op_val.players_value, 0)
+                        + COALESCE(oi_val.icons_value, 0)
+                        + COALESCE(opos_val.positions_value, 0)
+                        + ((u.card_rating - 50) * COALESCE(rp.rating_price, 0))
+                    )
+                ) AS difference
+            FROM users u
+            LEFT JOIN school_years sy ON sy.id = u.school_year_id
+            LEFT JOIN (
+                SELECT a.user_id, SUM(pr.coins) AS attendance_table_income
+                FROM attendance a
+                JOIN prices pr ON pr.id = a.price_id
+                WHERE a.approved = 1
+                GROUP BY a.user_id
+            ) att_tbl ON att_tbl.user_id = u.id
+            LEFT JOIN (
+                SELECT
+                    t.user_id,
+                    SUM(CASE
+                        WHEN t.type = 'CREDIT' AND t.description LIKE '%Attended%' THEN t.amount
+                        WHEN t.type = 'DEBIT' AND t.description LIKE '%deleted%' AND t.description NOT LIKE '%Quiz%' THEN -t.amount
+                        ELSE 0
+                    END) AS attendance_tx_income,
+                    SUM(CASE
+                        WHEN t.type = 'CREDIT' AND (t.description LIKE '%Quiz%' OR t.description LIKE '%Question%') THEN t.amount
+                        WHEN t.type = 'DEBIT' AND t.description LIKE '%Quiz%' THEN -t.amount
+                        ELSE 0
+                    END) AS quiz_income,
+                    SUM(CASE
+                        WHEN t.type = 'CREDIT' AND t.description LIKE '%Admin%' AND t.description NOT LIKE '%***%' THEN t.amount
+                        WHEN t.type = 'DEBIT' AND t.description LIKE '%Admin%' AND t.description NOT LIKE '%***%' THEN -t.amount
+                        ELSE 0
+                    END) AS admin_manual_income,
+                    SUM(CASE
+                        WHEN t.type = 'CREDIT' AND t.description LIKE '%Admin%' AND t.description LIKE '%***%' THEN t.amount
+                        WHEN t.type = 'DEBIT' AND t.description LIKE '%Admin%' AND t.description LIKE '%***%' THEN -t.amount
+                        ELSE 0
+                    END) AS admin_fixes_income
+                FROM transactions t
+                GROUP BY t.user_id
+            ) tx_inc ON tx_inc.user_id = u.id
+            LEFT JOIN (
+                SELECT op.user_id, SUM(p.price) AS players_value
+                FROM owned_players op
+                JOIN players p ON p.id = op.player_id
+                GROUP BY op.user_id
+            ) op_val ON op_val.user_id = u.id
+            LEFT JOIN (
+                SELECT oi.user_id, SUM(i.price) AS icons_value
+                FROM owned_icons oi
+                JOIN icons i ON i.id = oi.icon_id
+                GROUP BY oi.user_id
+            ) oi_val ON oi_val.user_id = u.id
+            LEFT JOIN (
+                SELECT opos.user_id, SUM(pos.price) AS positions_value
+                FROM owned_positions opos
+                JOIN positions pos ON pos.id = opos.position_id
+                WHERE pos.name <> 'GK'
+                GROUP BY opos.user_id
+            ) opos_val ON opos_val.user_id = u.id
+            LEFT JOIN (
+                SELECT level_id, MAX(coins) AS rating_price
+                FROM prices
+                WHERE name = 'Rating Price'
+                GROUP BY level_id
+            ) rp ON rp.level_id = sy.level_id
+            WHERE (:levelId IS NULL OR sy.level_id = :levelId)
+            HAVING difference <> 0
+            ORDER BY difference DESC
+            """)
+    List<Object[]> findCoinsAudit(@Param("levelId") Long levelId);
 }

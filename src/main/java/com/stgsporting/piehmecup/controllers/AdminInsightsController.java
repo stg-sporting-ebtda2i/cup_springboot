@@ -124,4 +124,9 @@ public class AdminInsightsController {
         Admin admin = (Admin) adminService.getAuthenticatable();
         return ResponseEntity.ok(insightsService.getQuestionDistribution(admin.getSchoolYear(), questionId));
     }
+
+    @GetMapping("/stats/users/coins-audit")
+    public ResponseEntity<Object> coinsAudit(@RequestParam(required = false) Long levelId) {
+        return ResponseEntity.ok(insightsService.getCoinsAudit(levelId));
+    }
 }
