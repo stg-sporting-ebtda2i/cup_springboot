@@ -126,7 +126,10 @@ public class AdminInsightsController {
     }
 
     @GetMapping("/stats/users/coins-audit")
-    public ResponseEntity<Object> coinsAudit(@RequestParam(required = false) Long levelId) {
-        return ResponseEntity.ok(insightsService.getCoinsAudit(levelId));
+    public ResponseEntity<Object> coinsAudit(
+            @RequestParam(required = false) Long levelId,
+            @RequestParam(required = false) Long schoolYearId
+    ) {
+        return ResponseEntity.ok(insightsService.getCoinsAudit(levelId, schoolYearId));
     }
 }

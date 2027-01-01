@@ -10,6 +10,7 @@ import com.stgsporting.piehmecup.entities.Quiz;
 import com.stgsporting.piehmecup.entities.SchoolYear;
 import com.stgsporting.piehmecup.entities.User;
 import com.stgsporting.piehmecup.repositories.InsightsRepository;
+import com.stgsporting.piehmecup.repositories.SchoolYearRepository;
 import com.stgsporting.piehmecup.repositories.UserRepository;
 import net.minidev.json.JSONArray;
 import org.slf4j.Logger;
@@ -41,17 +42,20 @@ public class InsightsService {
 
     private final UserRepository userRepository;
     private final InsightsRepository insightsRepository;
+    private final SchoolYearRepository schoolYearRepository;
     private final QuizService quizService;
     private final FileService fileService;
 
     public InsightsService(
             UserRepository userRepository,
             InsightsRepository insightsRepository,
+            SchoolYearRepository schoolYearRepository,
             QuizService quizService,
             FileService fileService
     ) {
         this.userRepository = userRepository;
         this.insightsRepository = insightsRepository;
+        this.schoolYearRepository = schoolYearRepository;
         this.quizService = quizService;
         this.fileService = fileService;
     }
@@ -696,7 +700,12 @@ public class InsightsService {
         }
     }
 
-    public List<UserCoinsAuditDTO> getCoinsAudit(Long levelId) {
+    public List<UserCoinsAuditDTO> getCoinsAudit(Long levelId, Long schoolYearId) {
+        if (levelId == null && schoolYearId != null) {
+            levelId = schoolYearRepository.findById(schoolYearId)
+                    .map(sy -> sy.getLevel().getId())
+                    .orElse(null);
+        }
         return insightsRepository.findCoinsAudit(levelId).stream()
                 .map(row -> new UserCoinsAuditDTO(
                         ((Number) row[0]).longValue(),
